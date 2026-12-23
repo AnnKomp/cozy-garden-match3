@@ -14,13 +14,27 @@ import {
   swapTiles,
 } from '../game/engine';
 import { getLevel } from '../game/levels';
+import {
+  canClaimToday,
+  claimDaily,
+  DailyState,
+  ITEM_INFO,
+  Inventory,
+  loadDaily,
+  loadInventory,
+  RewardItem,
+  saveDaily,
+  saveInventory,
+} from '../game/rewards';
 import { music, sound } from '../game/sound';
 import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
+import { DailyReward } from './DailyReward';
 import { ResultScreen } from './ResultScreen';
 import { TileIcon } from './TileIcon';
 
 const GRID_SIZE = 6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const BOOSTERS: RewardItem[] = ['moves', 'shuffle', 'rainbow'];
 
 const KIND_EMOJI: Record<TileKind, string> = {
   flower: '🌸',
@@ -75,6 +89,12 @@ export const Board: React.FC = () => {
   const [movesLeft, setMovesLeft] = useState<number>(level.moves);
   const [progress, setProgress] = useState<GoalProgress>(() => createEmptyProgress());
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
+
+  const [inv, setInv] = useState<Inventory>(() => loadInventory());
+  const [daily, setDaily] = useState<DailyState>(() => loadDaily());
+  const [showDaily, setShowDaily] = useState<boolean>(() => canClaimToday(loadDaily()));
+  const [lastReward, setLastReward] = useState<Partial<Inventory> | null>(null);
+  const claimable = canClaimToday(daily);
 
   const [clearingKeys, setClearingKeys] = useState<Set<string>>(() => new Set());
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
@@ -176,6 +196,57 @@ export const Board: React.FC = () => {
     localStorage.setItem('mom_music', next ? 'on' : 'off');
     if (next) music.start();
     else music.stop();
+  };
+
+  const openDaily = () => {
+    setLastReward(null);
+    setShowDaily(true);
+  };
+
+  const handleClaim = () => {
+    const res = claimDaily(daily, inv);
+    setDaily(res.daily);
+    setInv(res.inventory);
+    saveDaily(res.daily);
+    saveInventory(res.inventory);
+    setLastReward(res.reward);
+    sound.win(soundOn);
+  };
+
+  const useBooster = (item: RewardItem) => {
+    if (isBusy || status !== 'playing' || inv[item] <= 0) return;
+
+    if (item === 'moves') {
+      setMovesLeft((m) => m + 3);
+      showNotice('⏳ +3 хода', 1200);
+    } else if (item === 'shuffle') {
+      let next = board;
+      for (let i = 0; i < 12; i++) {
+        next = shuffleNormalTiles(next);
+        if (findMatches(next).length === 0 && hasValidMoves(next)) break;
+      }
+      setBoard(next);
+      showNotice('🔀 Поле перемешано', 1200);
+    } else {
+      const candidates: Pos[] = [];
+      board.forEach((row, r) =>
+        row.forEach((t, c) => {
+          if (t && !t.isDropItem && t.special === 'none') candidates.push({ row: r, col: c });
+        })
+      );
+      if (candidates.length === 0) return;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      const next = board.map((row) => [...row]);
+      const t = next[pick.row][pick.col];
+      if (t) next[pick.row][pick.col] = { ...t, special: 'rainbow' };
+      setBoard(next);
+      showNotice('🌈 Радужный цветок на поле', 1400);
+    }
+
+    sound.bonus(soundOn);
+    const nextInv = { ...inv, [item]: inv[item] - 1 };
+    setInv(nextInv);
+    saveInventory(nextInv);
   };
 
   const trySwap = async (a: Pos, b: Pos) => {
@@ -354,6 +425,8 @@ export const Board: React.FC = () => {
     boxShadow: isDark ? '0 2px 6px rgba(0,0,0,0.28)' : '0 2px 6px rgba(62,56,50,0.08)',
   };
 
+  const boosterActive = !isBusy && status === 'playing';
+
   return (
     <div
       style={{
@@ -438,6 +511,23 @@ export const Board: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '7px' }}>
+          <button onClick={openDaily} style={{ ...buttonStyle, position: 'relative' }} aria-label="Подарок дня">
+            🎁
+            {claimable && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-3px',
+                  right: '-3px',
+                  width: '12px',
+                  height: '12px',
+                  borderRadius: '50%',
+                  backgroundColor: '#C96A5B',
+                  border: `2px solid ${theme.card}`,
+                }}
+              />
+            )}
+          </button>
           <button
             onClick={toggleMusic}
             style={{ ...buttonStyle, opacity: musicOn ? 1 : 0.45 }}
@@ -653,10 +743,70 @@ export const Board: React.FC = () => {
         )}
       </div>
 
+      {/* Панель помощников */}
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '460px',
+          display: 'flex',
+          gap: '8px',
+          marginTop: '12px',
+        }}
+      >
+        {BOOSTERS.map((item) => {
+          const count = inv[item];
+          const enabled = boosterActive && count > 0;
+          return (
+            <button
+              key={item}
+              onClick={() => useBooster(item)}
+              disabled={!enabled}
+              style={{
+                flex: 1,
+                position: 'relative',
+                padding: '10px 6px',
+                borderRadius: '16px',
+                border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(62,56,50,0.08)',
+                backgroundColor: theme.card,
+                color: theme.text,
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: enabled ? 'pointer' : 'default',
+                opacity: enabled ? 1 : 0.45,
+                boxShadow: isDark ? '0 2px 6px rgba(0,0,0,0.28)' : '0 2px 6px rgba(62,56,50,0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '2px',
+              }}
+            >
+              <span style={{ fontSize: '22px', lineHeight: 1 }}>{ITEM_INFO[item].icon}</span>
+              <span>{ITEM_INFO[item].short}</span>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-6px',
+                  right: '-4px',
+                  minWidth: '22px',
+                  padding: '1px 6px',
+                  borderRadius: '999px',
+                  backgroundColor: count > 0 ? theme.accent : theme.panel,
+                  color: count > 0 ? '#FFFFFF' : theme.muted,
+                  fontSize: '12px',
+                  fontWeight: 700,
+                }}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div
         style={{
           height: '30px',
-          marginTop: '12px',
+          marginTop: '10px',
           fontSize: '16px',
           fontWeight: 600,
           color: theme.accent,
@@ -664,6 +814,25 @@ export const Board: React.FC = () => {
       >
         {notice}
       </div>
+
+      {showDaily && (
+        <DailyReward
+          isDark={isDark}
+          colors={{
+            text: theme.text,
+            muted: theme.muted,
+            accent: theme.accent,
+            success: theme.success,
+            card: theme.card,
+            panel: theme.panel,
+          }}
+          daily={daily}
+          canClaim={claimable}
+          lastReward={lastReward}
+          onClaim={handleClaim}
+          onClose={() => setShowDaily(false)}
+        />
+      )}
     </div>
   );
 };
