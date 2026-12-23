@@ -1,0 +1,73 @@
+let ctx: AudioContext | null = null;
+
+function getContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!ctx) {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    ctx = new AudioCtx();
+  }
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+  return ctx;
+}
+
+function playTone(
+  freq: number,
+  duration: number,
+  volume = 0.12,
+  type: OscillatorType = 'sine',
+  delay = 0
+) {
+  const audio = getContext();
+  if (!audio) return;
+
+  const now = audio.currentTime + delay;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audio.destination);
+
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+// Теплая пентатоника (C5, D5, E5, G5, A5, C6, D6, E6)
+const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
+export const sound = {
+  select(enabled: boolean) {
+    if (!enabled) return;
+    playTone(440, 0.08, 0.06, 'sine');
+  },
+  swap(enabled: boolean) {
+    if (!enabled) return;
+    playTone(330, 0.09, 0.07, 'triangle');
+  },
+  invalid(enabled: boolean) {
+    if (!enabled) return;
+    playTone(220, 0.12, 0.07, 'sine', 0);
+    playTone(185, 0.14, 0.06, 'sine', 0.08);
+  },
+  match(enabled: boolean, comboStep = 0) {
+    if (!enabled) return;
+    const baseIdx = Math.min(comboStep, PENTATONIC.length - 2);
+    playTone(PENTATONIC[baseIdx], 0.24, 0.11, 'sine', 0);
+    playTone(PENTATONIC[baseIdx + 1], 0.28, 0.09, 'triangle', 0.06);
+  },
+  shuffle(enabled: boolean) {
+    if (!enabled) return;
+    [0, 2, 4].forEach((idx, i) => {
+      playTone(PENTATONIC[idx], 0.18, 0.07, 'sine', i * 0.07);
+    });
+  },
+};

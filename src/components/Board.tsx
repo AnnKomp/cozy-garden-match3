@@ -7,6 +7,7 @@ import {
   resolveMatches,
   swapTiles,
 } from '../game/engine';
+import { sound } from '../game/sound';
 import { Board as BoardType, Pos } from '../game/types';
 import { TileIcon } from './TileIcon';
 
@@ -17,6 +18,7 @@ export const Board: React.FC = () => {
   const [board, setBoard] = useState<BoardType>(() => createBoard(GRID_SIZE, GRID_SIZE));
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
   const [isDark, setIsDark] = useState<boolean>(() => localStorage.getItem('mom_theme') === 'dark');
+  const [soundOn, setSoundOn] = useState<boolean>(() => localStorage.getItem('mom_sound') !== 'off');
   const [selected, setSelected] = useState<Pos | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string>('');
@@ -29,10 +31,18 @@ export const Board: React.FC = () => {
     localStorage.setItem('mom_theme', next ? 'dark' : 'light');
   };
 
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    localStorage.setItem('mom_sound', next ? 'on' : 'off');
+    if (next) sound.select(true);
+  };
+
   const trySwap = async (a: Pos, b: Pos) => {
     if (isBusy || !isAdjacent(a, b)) return;
     setIsBusy(true);
     setSelected(null);
+    sound.swap(soundOn);
 
     let current = swapTiles(board, a, b);
     setBoard(current);
@@ -40,6 +50,7 @@ export const Board: React.FC = () => {
 
     let matches = findMatches(current);
     if (matches.length === 0) {
+      sound.invalid(soundOn);
       setBoard(board);
       await sleep(200);
       setIsBusy(false);
@@ -47,11 +58,14 @@ export const Board: React.FC = () => {
     }
 
     let gained = 0;
+    let comboStep = 0;
     let movedPos: Pos | undefined = b;
 
     while (matches.length > 0) {
+      sound.match(soundOn, comboStep);
       const { nextBoard, clearedCount } = resolveMatches(current, matches, movedPos);
       gained += clearedCount * 10;
+      comboStep += 1;
       current = nextBoard;
       movedPos = undefined;
       setBoard(current);
@@ -64,6 +78,7 @@ export const Board: React.FC = () => {
     localStorage.setItem('mom_score', String(newScore));
 
     if (!hasValidMoves(current)) {
+      sound.shuffle(soundOn);
       setNotice('Перемешиваем поле...');
       await sleep(700);
       setBoard(createBoard(GRID_SIZE, GRID_SIZE));
@@ -100,12 +115,14 @@ export const Board: React.FC = () => {
     }
 
     if (!selected) {
+      sound.select(soundOn);
       setSelected(pos);
     } else if (selected.row === pos.row && selected.col === pos.col) {
       setSelected(null);
     } else if (isAdjacent(selected, pos)) {
       trySwap(selected, pos);
     } else {
+      sound.select(soundOn);
       setSelected(pos);
     }
   };
@@ -116,6 +133,16 @@ export const Board: React.FC = () => {
     cell: isDark ? '#38342F' : '#FAF6EF',
     text: isDark ? '#EDE6DC' : '#3E3832',
     accent: isDark ? '#D4A857' : '#B87D3B',
+  };
+
+  const buttonStyle: React.CSSProperties = {
+    padding: '10px 14px',
+    borderRadius: '12px',
+    border: 'none',
+    backgroundColor: theme.panel,
+    color: theme.text,
+    fontSize: '16px',
+    cursor: 'pointer',
   };
 
   return (
@@ -146,20 +173,14 @@ export const Board: React.FC = () => {
         }}
       >
         <div style={{ fontSize: '22px', fontWeight: 600 }}>Очки: {score}</div>
-        <button
-          onClick={toggleTheme}
-          style={{
-            padding: '10px 16px',
-            borderRadius: '12px',
-            border: 'none',
-            backgroundColor: theme.panel,
-            color: theme.text,
-            fontSize: '16px',
-            cursor: 'pointer',
-          }}
-        >
-          {isDark ? '☀ День' : '☾ Вечер'}
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button onClick={toggleSound} style={buttonStyle} aria-label="Переключить звук">
+            {soundOn ? '🔊' : '🔇'}
+          </button>
+          <button onClick={toggleTheme} style={buttonStyle}>
+            {isDark ? '☀ День' : '☾ Вечер'}
+          </button>
+        </div>
       </div>
 
       <div
