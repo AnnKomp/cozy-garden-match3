@@ -5,6 +5,7 @@ interface Props {
   kind: TileKind;
   special: SpecialType;
   isDark: boolean;
+  isDropItem?: boolean;
 }
 
 const PALETTE: Record<
@@ -21,10 +22,48 @@ const PALETTE: Record<
 
 const RAINBOW_PETALS = ['#C96A5B', '#D49A3A', '#5F8D6B', '#4E8C8A', '#5A7FA3', '#8B5E83'];
 
-export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
+export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem }) => {
   const c = PALETTE[kind];
 
-  // Отдельная красивая иллюстрация для Радужного цветка (5 в ряд)
+  // Плетеная корзинка, которую нужно спустить вниз
+  if (isDropItem) {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          width: '86%',
+          height: '86%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          filter: isDark
+            ? 'drop-shadow(0 3px 5px rgba(0,0,0,0.45))'
+            : 'drop-shadow(0 3px 4px rgba(62,56,50,0.2))',
+        }}
+      >
+        <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+          <path
+            d="M18 30 C18 14, 46 14, 46 30"
+            fill="none"
+            stroke="#9C6B3B"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+          />
+          <path d="M12 30 L52 30 L46 52 Q45 55 41 55 L23 55 Q19 55 18 52 Z" fill="#C48B4E" />
+          <rect x="10" y="27" width="44" height="6" rx="3" fill="#A6713A" />
+          <path
+            d="M22 34 L24 53 M32 34 L32 53 M42 34 L40 53 M15 41 L49 41 M17 48 L47 48"
+            stroke="#8C5B2B"
+            strokeWidth="2"
+            opacity="0.55"
+          />
+          <circle cx="32" cy="28" r="5" fill="#C96A5B" />
+          <circle cx="32" cy="28" r="2" fill="#FFF1CC" />
+        </svg>
+      </div>
+    );
+  }
+
   if (special === 'rainbow') {
     return (
       <div
@@ -201,7 +240,6 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
           </g>
         )}
 
-        {/* Визуал линейных бонусов (стрелки вдоль ряда или столбца) */}
         {special === 'row' && (
           <g opacity="0.92">
             <rect x="4" y="27" width="56" height="10" rx="5" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.82" />

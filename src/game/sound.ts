@@ -114,6 +114,12 @@ export const sound = {
       playTone(PENTATONIC[idx], 0.34, 0.11, 'sine', i * 0.065);
     });
   },
+  win(enabled: boolean) {
+    if (!enabled) return;
+    [0, 2, 3, 5, 7].forEach((idx, i) => {
+      playTone(PENTATONIC[idx], 0.45, 0.12, 'sine', i * 0.09);
+    });
+  },
   shuffle(enabled: boolean) {
     if (!enabled) return;
     [0, 2, 4].forEach((idx, i) => {

@@ -1,51 +1,76 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   clearCellsAndRefill,
-  createBoard,
+  createEmptyProgress,
+  createLevelState,
   findMatches,
   getClearingCells,
   getDirectCombo,
   hasValidMoves,
   isAdjacent,
   resolveMatches,
+  shuffleNormalTiles,
+  StepDelta,
   swapTiles,
 } from '../game/engine';
+import { getLevel } from '../game/levels';
 import { music, sound } from '../game/sound';
-import { Board as BoardType, Pos } from '../game/types';
+import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
 import { TileIcon } from './TileIcon';
 
 const GRID_SIZE = 6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const GARDEN_STAGES = [
-  { min: 0, icon: '🌱', title: 'Первые ростки' },
-  { min: 400, icon: '🌷', title: 'Весенняя клумба' },
-  { min: 1000, icon: '🌼', title: 'Солнечная поляна' },
-  { min: 2000, icon: '🍓', title: 'Ягодный уголок' },
-  { min: 3500, icon: '🏡', title: 'Уютная беседка' },
-  { min: 5500, icon: '🌸', title: 'Цветущий сад' },
-];
-
-function getGardenStage(score: number) {
-  let idx = 0;
-  for (let i = 0; i < GARDEN_STAGES.length; i++) {
-    if (score >= GARDEN_STAGES[i].min) idx = i;
-  }
-  const current = GARDEN_STAGES[idx];
-  const next = GARDEN_STAGES[idx + 1] ?? null;
-  const progress = next
-    ? Math.min(100, Math.round(((score - current.min) / (next.min - current.min)) * 100))
-    : 100;
-  return { current, next, progress };
-}
+const KIND_EMOJI: Record<TileKind, string> = {
+  flower: '🌸',
+  berry: '🍇',
+  leaf: '🌿',
+  sun: '☀️',
+  drop: '💧',
+  gem: '💎',
+};
 
 interface FloatingPopup {
   id: number;
   text: string;
 }
 
+function getGoalCurrent(goal: LevelGoal, progress: GoalProgress): number {
+  if (goal.type === 'collect') return Math.min(goal.target, progress.collected[goal.kind] || 0);
+  if (goal.type === 'ice') return Math.min(goal.target, progress.iceCleared);
+  return Math.min(goal.target, progress.dropped);
+}
+
+function isAllGoalsMet(goals: LevelGoal[], progress: GoalProgress): boolean {
+  return goals.every((g) => getGoalCurrent(g, progress) >= g.target);
+}
+
+function mergeDelta(prev: GoalProgress, delta: StepDelta): GoalProgress {
+  const nextCollected = { ...prev.collected };
+  for (const [k, v] of Object.entries(delta.collected)) {
+    const kind = k as TileKind;
+    nextCollected[kind] = (nextCollected[kind] || 0) + (v || 0);
+  }
+  return {
+    collected: nextCollected,
+    iceCleared: prev.iceCleared + delta.iceCleared,
+    dropped: prev.dropped + delta.dropped,
+  };
+}
+
 export const Board: React.FC = () => {
-  const [board, setBoard] = useState<BoardType>(() => createBoard(GRID_SIZE, GRID_SIZE));
+  const [levelNum, setLevelNum] = useState<number>(() =>
+    Math.max(1, Number(localStorage.getItem('mom_level') || 1))
+  );
+  const level = getLevel(levelNum);
+
+  const initial = useRef(createLevelState(level, GRID_SIZE, GRID_SIZE));
+  const [board, setBoard] = useState<BoardType>(initial.current.board);
+  const [ice, setIce] = useState<IceGrid>(initial.current.ice);
+  const [movesLeft, setMovesLeft] = useState<number>(level.moves);
+  const [progress, setProgress] = useState<GoalProgress>(() => createEmptyProgress());
+  const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
+
   const [clearingKeys, setClearingKeys] = useState<Set<string>>(() => new Set());
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
   const [displayScore, setDisplayScore] = useState<number>(() =>
@@ -67,6 +92,21 @@ export const Board: React.FC = () => {
     return () => music.stop();
   }, []);
 
+  const loadLevel = (num: number) => {
+    const cfg = getLevel(num);
+    const state = createLevelState(cfg, GRID_SIZE, GRID_SIZE);
+    setLevelNum(num);
+    localStorage.setItem('mom_level', String(num));
+    setBoard(state.board);
+    setIce(state.ice);
+    setMovesLeft(cfg.moves);
+    setProgress(createEmptyProgress());
+    setStatus('playing');
+    setSelected(null);
+    setClearingKeys(new Set());
+    setNotice('');
+  };
+
   useEffect(() => {
     if (displayScore === score) return;
     const startVal = displayScore;
@@ -79,12 +119,10 @@ export const Board: React.FC = () => {
     const bumpTimer = window.setTimeout(() => setScoreBump(false), 260);
 
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const p = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
       setDisplayScore(Math.round(startVal + diff * eased));
-      if (progress < 1) {
-        frameId = requestAnimationFrame(tick);
-      }
+      if (p < 1) frameId = requestAnimationFrame(tick);
     };
 
     frameId = requestAnimationFrame(tick);
@@ -111,9 +149,7 @@ export const Board: React.FC = () => {
   };
 
   const ensureMusicStarted = () => {
-    if (musicOn && !music.isRunning()) {
-      music.start();
-    }
+    if (musicOn && !music.isRunning()) music.start();
   };
 
   const toggleTheme = () => {
@@ -133,50 +169,27 @@ export const Board: React.FC = () => {
     const next = !musicOn;
     setMusicOn(next);
     localStorage.setItem('mom_music', next ? 'on' : 'off');
-    if (next) {
-      music.start();
-    } else {
-      music.stop();
-    }
+    if (next) music.start();
+    else music.stop();
   };
 
   const trySwap = async (a: Pos, b: Pos) => {
-    if (isBusy || !isAdjacent(a, b)) return;
+    if (isBusy || status !== 'playing' || !isAdjacent(a, b)) return;
     setIsBusy(true);
     setSelected(null);
     sound.swap(soundOn);
 
     let runningScore = score;
+    let runningProgress = progress;
+    let currentIce = ice;
     let comboStep = 0;
 
-    // 1. Проверяем прямое комбо бонусов (например, Радужный + фишка, Бомба + Линия и т.д.)
     const directCombo = getDirectCombo(board, a, b);
     let current = swapTiles(board, a, b);
     setBoard(current);
     await sleep(200);
 
-    if (directCombo) {
-      sound.bonus(soundOn);
-      showNotice(directCombo.label, 1400);
-      setClearingKeys(directCombo.cells);
-      await sleep(320);
-
-      setClearingKeys(new Set());
-      const { nextBoard, clearedCount } = clearCellsAndRefill(current, directCombo.cells);
-      const pts = clearedCount * 15;
-      runningScore += pts;
-      setScore(runningScore);
-      localStorage.setItem('mom_score', String(runningScore));
-      spawnPopup(pts, 1);
-
-      current = nextBoard;
-      comboStep = 1;
-      setBoard(current);
-      await sleep(260);
-    }
-
-    let matches = findMatches(current);
-    if (!directCombo && matches.length === 0) {
+    if (!directCombo && findMatches(current).length === 0) {
       sound.invalid(soundOn);
       setBoard(board);
       await sleep(200);
@@ -184,39 +197,86 @@ export const Board: React.FC = () => {
       return;
     }
 
+    const nextMoves = movesLeft - 1;
+    setMovesLeft(nextMoves);
+
+    if (directCombo) {
+      sound.bonus(soundOn);
+      showNotice(directCombo.label, 1400);
+      setClearingKeys(directCombo.cells);
+      await sleep(300);
+
+      setClearingKeys(new Set());
+      const res = clearCellsAndRefill(current, currentIce, directCombo.cells);
+      current = res.nextBoard;
+      currentIce = res.nextIce;
+      runningProgress = mergeDelta(runningProgress, res.delta);
+      setProgress(runningProgress);
+      setIce(currentIce);
+
+      const pts = res.delta.clearedCount * 15;
+      runningScore += pts;
+      setScore(runningScore);
+      localStorage.setItem('mom_score', String(runningScore));
+      spawnPopup(pts, 1);
+
+      comboStep = 1;
+      setBoard(current);
+      await sleep(260);
+    }
+
+    let matches = findMatches(current);
     let movedPos: Pos | undefined = b;
 
     while (matches.length > 0) {
       sound.match(soundOn, comboStep);
       setClearingKeys(getClearingCells(current, matches));
-      await sleep(270);
+      await sleep(260);
 
       setClearingKeys(new Set());
-      const { nextBoard, clearedCount, spawnedLabel } = resolveMatches(current, matches, movedPos);
-      if (spawnedLabel) {
+      const res = resolveMatches(current, currentIce, matches, movedPos);
+      if (res.spawnedLabel) {
         sound.bonus(soundOn);
-        showNotice(spawnedLabel, 1100);
+        showNotice(res.spawnedLabel, 1100);
       }
 
-      const stepPoints = clearedCount * 10 * (comboStep + 1);
+      current = res.nextBoard;
+      currentIce = res.nextIce;
+      runningProgress = mergeDelta(runningProgress, res.delta);
+      setProgress(runningProgress);
+      setIce(currentIce);
+
+      const stepPoints = res.delta.clearedCount * 10 * (comboStep + 1);
       runningScore += stepPoints;
       setScore(runningScore);
       localStorage.setItem('mom_score', String(runningScore));
       spawnPopup(stepPoints, comboStep);
 
       comboStep += 1;
-      current = nextBoard;
       movedPos = undefined;
       setBoard(current);
-      await sleep(260);
+      await sleep(250);
       matches = findMatches(current);
+    }
+
+    if (isAllGoalsMet(level.goals, runningProgress)) {
+      sound.win(soundOn);
+      setStatus('won');
+      setIsBusy(false);
+      return;
+    }
+
+    if (nextMoves <= 0) {
+      setStatus('lost');
+      setIsBusy(false);
+      return;
     }
 
     if (!hasValidMoves(current)) {
       sound.shuffle(soundOn);
       setNotice('Перемешиваем сад...');
-      await sleep(700);
-      setBoard(createBoard(GRID_SIZE, GRID_SIZE));
+      await sleep(650);
+      setBoard(shuffleNormalTiles(current));
       setNotice('');
     }
 
@@ -224,13 +284,13 @@ export const Board: React.FC = () => {
   };
 
   const handlePointerDown = (pos: Pos, e: React.PointerEvent) => {
-    if (isBusy) return;
+    if (isBusy || status !== 'playing') return;
     ensureMusicStarted();
     pointerStart.current = { pos, x: e.clientX, y: e.clientY };
   };
 
   const handlePointerUp = (pos: Pos, e: React.PointerEvent) => {
-    if (isBusy || !pointerStart.current) return;
+    if (isBusy || status !== 'playing' || !pointerStart.current) return;
     const { pos: startPos, x, y } = pointerStart.current;
     pointerStart.current = null;
 
@@ -263,8 +323,6 @@ export const Board: React.FC = () => {
     }
   };
 
-  const garden = getGardenStage(score);
-
   const theme = {
     bg: isDark
       ? 'radial-gradient(circle at top, #2E2A25 0%, #201E1B 100%)'
@@ -275,8 +333,7 @@ export const Board: React.FC = () => {
     text: isDark ? '#EDE6DC' : '#3E3832',
     muted: isDark ? '#B2A89C' : '#7A7065',
     accent: isDark ? '#D4A857' : '#B87D3B',
-    progressBg: isDark ? '#3D3933' : '#E5DAC8',
-    progressFill: isDark ? '#7CAD89' : '#5F8D6B',
+    success: isDark ? '#7CAD89' : '#4E855D',
   };
 
   const buttonStyle: React.CSSProperties = {
@@ -287,9 +344,7 @@ export const Board: React.FC = () => {
     color: theme.text,
     fontSize: '15px',
     cursor: 'pointer',
-    boxShadow: isDark
-      ? '0 2px 6px rgba(0,0,0,0.28)'
-      : '0 2px 6px rgba(62,56,50,0.08)',
+    boxShadow: isDark ? '0 2px 6px rgba(0,0,0,0.28)' : '0 2px 6px rgba(62,56,50,0.08)',
   };
 
   return (
@@ -302,7 +357,7 @@ export const Board: React.FC = () => {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '18px 16px',
+        padding: '16px',
         fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
         transition: 'background 0.35s ease, color 0.3s ease',
         userSelect: 'none',
@@ -334,89 +389,34 @@ export const Board: React.FC = () => {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '12px',
+          marginBottom: '10px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '24px' }}>{garden.current.icon}</span>
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-0.01em' }}>
-              Уютный сад
-            </div>
-            <div style={{ fontSize: '13px', color: theme.muted }}>{garden.current.title}</div>
+        <div>
+          <div style={{ fontSize: '18px', fontWeight: 700 }}>
+            Уровень {level.id} · {level.title}
           </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '7px' }}>
-          <button
-            onClick={toggleMusic}
-            style={{ ...buttonStyle, opacity: musicOn ? 1 : 0.45 }}
-            aria-label="Переключить музыку"
-            title="Фоновая музыка"
-          >
-            🎵
-          </button>
-          <button
-            onClick={toggleSound}
-            style={buttonStyle}
-            aria-label="Переключить звуки"
-            title="Звуки эффектов"
-          >
-            {soundOn ? '🔊' : '🔇'}
-          </button>
-          <button onClick={toggleTheme} style={buttonStyle}>
-            {isDark ? '☀ День' : '☾ Вечер'}
-          </button>
-        </div>
-      </div>
-
-      {/* Карточка счета и прогресса сада */}
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '460px',
-          backgroundColor: theme.card,
-          borderRadius: '18px',
-          padding: '12px 16px',
-          marginBottom: '14px',
-          boxShadow: isDark
-            ? '0 4px 14px rgba(0,0,0,0.3)'
-            : '0 4px 14px rgba(62,56,50,0.08)',
-          border: isDark ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(62,56,50,0.06)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginBottom: '8px',
-          }}
-        >
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'baseline' }}>
-            <div
+          <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'baseline' }}>
+            <span
               style={{
-                fontSize: '22px',
-                fontWeight: 700,
+                fontSize: '14px',
+                color: theme.muted,
                 fontVariantNumeric: 'tabular-nums',
                 transform: scoreBump ? 'scale(1.08)' : 'scale(1)',
-                transition: 'transform 0.22s ease-out',
-                transformOrigin: 'left center',
+                transition: 'transform 0.2s ease-out',
               }}
             >
-              {displayScore}
-            </div>
-            <span style={{ fontSize: '14px', color: theme.muted, marginLeft: '6px' }}>очков</span>
-
+              Очки: {displayScore}
+            </span>
             {popups.map((p) => (
               <span
                 key={p.id}
                 style={{
                   position: 'absolute',
                   left: '100%',
-                  top: '-4px',
-                  marginLeft: '10px',
-                  fontSize: '17px',
+                  top: '-2px',
+                  marginLeft: '8px',
+                  fontSize: '15px',
                   fontWeight: 700,
                   color: theme.accent,
                   whiteSpace: 'nowrap',
@@ -428,36 +428,93 @@ export const Board: React.FC = () => {
               </span>
             ))}
           </div>
+        </div>
 
-          <div style={{ fontSize: '13px', color: theme.muted }}>
-            {garden.next ? `Дальше: ${garden.next.icon} ${garden.next.title}` : 'Сад в полном цвету'}
-          </div>
+        <div style={{ display: 'flex', gap: '7px' }}>
+          <button
+            onClick={toggleMusic}
+            style={{ ...buttonStyle, opacity: musicOn ? 1 : 0.45 }}
+            aria-label="Переключить музыку"
+          >
+            🎵
+          </button>
+          <button onClick={toggleSound} style={buttonStyle} aria-label="Переключить звуки">
+            {soundOn ? '🔊' : '🔇'}
+          </button>
+          <button onClick={toggleTheme} style={buttonStyle}>
+            {isDark ? '☀' : '☾'}
+          </button>
+        </div>
+      </div>
+
+      {/* Карточка целей и ходов */}
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '460px',
+          backgroundColor: theme.card,
+          borderRadius: '18px',
+          padding: '10px 14px',
+          marginBottom: '12px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '10px',
+          boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.3)' : '0 4px 14px rgba(62,56,50,0.08)',
+          border: isDark ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(62,56,50,0.06)',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+          {level.goals.map((g, idx) => {
+            const curr = getGoalCurrent(g, progress);
+            const done = curr >= g.target;
+            const icon =
+              g.type === 'collect' ? KIND_EMOJI[g.kind] : g.type === 'ice' ? '❄️' : '🧺';
+            return (
+              <div
+                key={idx}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '5px 10px',
+                  borderRadius: '12px',
+                  backgroundColor: done
+                    ? isDark
+                      ? 'rgba(124,173,137,0.22)'
+                      : 'rgba(95,141,107,0.16)'
+                    : theme.panel,
+                  fontSize: '15px',
+                  fontWeight: 600,
+                  color: done ? theme.success : theme.text,
+                }}
+              >
+                <span>{icon}</span>
+                <span>{done ? '✓' : `${curr}/${g.target}`}</span>
+              </div>
+            );
+          })}
         </div>
 
         <div
           style={{
-            width: '100%',
-            height: '8px',
-            borderRadius: '999px',
-            backgroundColor: theme.progressBg,
-            overflow: 'hidden',
+            padding: '6px 12px',
+            borderRadius: '12px',
+            backgroundColor: movesLeft <= 5 ? 'rgba(201,106,91,0.2)' : theme.panel,
+            color: movesLeft <= 5 ? '#C96A5B' : theme.text,
+            fontSize: '15px',
+            fontWeight: 700,
+            whiteSpace: 'nowrap',
           }}
         >
-          <div
-            style={{
-              width: `${garden.progress}%`,
-              height: '100%',
-              borderRadius: '999px',
-              backgroundColor: theme.progressFill,
-              transition: 'width 0.45s ease-out',
-            }}
-          />
+          Ходов: {movesLeft}
         </div>
       </div>
 
       {/* Игровое поле */}
       <div
         style={{
+          position: 'relative',
           width: '100%',
           maxWidth: '460px',
           aspectRatio: '1 / 1',
@@ -480,17 +537,29 @@ export const Board: React.FC = () => {
             const isSelected = selected?.row === r && selected?.col === c;
             const isClearing = clearingKeys.has(`${r},${c}`);
             const isBonus = tile && tile.special !== 'none';
+            const iceLevel = ice[r]?.[c] || 0;
+
             return (
               <div
                 key={tile?.id ?? `${r}-${c}`}
                 onPointerDown={(e) => handlePointerDown({ row: r, col: c }, e)}
                 onPointerUp={(e) => handlePointerUp({ row: r, col: c }, e)}
                 style={{
-                  backgroundColor: isBonus
-                    ? isDark
-                      ? '#433C31'
-                      : '#FFF8EA'
-                    : theme.cell,
+                  position: 'relative',
+                  backgroundColor:
+                    iceLevel === 2
+                      ? isDark
+                        ? '#3E5363'
+                        : '#CFE4F2'
+                      : iceLevel === 1
+                        ? isDark
+                          ? '#374652'
+                          : '#E1EFF7'
+                        : isBonus
+                          ? isDark
+                            ? '#433C31'
+                            : '#FFF8EA'
+                          : theme.cell,
                   borderRadius: '16px',
                   display: 'flex',
                   alignItems: 'center',
@@ -499,39 +568,140 @@ export const Board: React.FC = () => {
                     ? `3px solid ${theme.accent}`
                     : isClearing
                       ? `2px solid ${theme.accent}`
-                      : isBonus
-                        ? `2px solid ${theme.accent}99`
-                        : isDark
-                          ? '1px solid rgba(255,255,255,0.06)'
-                          : '1px solid rgba(255,255,255,0.85)',
+                      : iceLevel > 0
+                        ? `2px solid ${isDark ? '#8AB8D6' : '#85B4D1'}`
+                        : isBonus
+                          ? `2px solid ${theme.accent}99`
+                          : isDark
+                            ? '1px solid rgba(255,255,255,0.06)'
+                            : '1px solid rgba(255,255,255,0.85)',
                   boxShadow: isSelected
                     ? `0 0 0 2px ${theme.accent}33`
                     : isClearing
                       ? `0 0 14px ${theme.accent}66`
-                      : isBonus
-                        ? `0 0 10px ${theme.accent}33`
-                        : isDark
-                          ? '0 3px 6px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)'
-                          : '0 3px 6px rgba(62,56,50,0.09), inset 0 1px 0 rgba(255,255,255,0.9)',
-                  transition: 'transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease',
+                      : isDark
+                        ? '0 3px 6px rgba(0,0,0,0.32)'
+                        : '0 3px 6px rgba(62,56,50,0.09)',
+                  transition: 'transform 0.18s ease, border-color 0.18s ease, background-color 0.25s ease',
                   transform: isSelected ? 'scale(0.93)' : 'scale(1)',
                   animation: isClearing
-                    ? 'tileVanish 0.27s ease-in forwards'
+                    ? 'tileVanish 0.26s ease-in forwards'
                     : 'tileDropIn 0.24s ease-out',
                   cursor: 'pointer',
                 }}
               >
-                {tile && <TileIcon kind={tile.kind} special={tile.special} isDark={isDark} />}
+                {tile && (
+                  <TileIcon
+                    kind={tile.kind}
+                    special={tile.special}
+                    isDark={isDark}
+                    isDropItem={tile.isDropItem}
+                  />
+                )}
+                {iceLevel === 2 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '3px',
+                      right: '5px',
+                      fontSize: '11px',
+                      opacity: 0.85,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    ❄️
+                  </span>
+                )}
               </div>
             );
           })
+        )}
+
+        {/* Экран победы или окончания ходов */}
+        {status !== 'playing' && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: '24px',
+              backgroundColor: isDark ? 'rgba(32,30,27,0.88)' : 'rgba(250,245,236,0.9)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '24px',
+              textAlign: 'center',
+              gap: '14px',
+              zIndex: 10,
+            }}
+          >
+            <div style={{ fontSize: '42px' }}>{status === 'won' ? '🌸' : '🌿'}</div>
+            <div style={{ fontSize: '24px', fontWeight: 700 }}>
+              {status === 'won' ? `Уровень ${level.id} пройден!` : 'Ходы закончились'}
+            </div>
+            <div style={{ fontSize: '15px', color: theme.muted }}>
+              {status === 'won'
+                ? 'Замечательная работа! Можно переходить дальше.'
+                : 'Ничего страшного — можно добавить ходы или начать заново.'}
+            </div>
+
+            {status === 'won' ? (
+              <button
+                onClick={() => loadLevel(levelNum + 1)}
+                style={{
+                  padding: '13px 26px',
+                  borderRadius: '16px',
+                  border: 'none',
+                  backgroundColor: theme.success,
+                  color: '#FFFFFF',
+                  fontSize: '17px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Следующий уровень →
+              </button>
+            ) : (
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button
+                  onClick={() => {
+                    setMovesLeft(5);
+                    setStatus('playing');
+                  }}
+                  style={{
+                    padding: '12px 20px',
+                    borderRadius: '16px',
+                    border: 'none',
+                    backgroundColor: theme.accent,
+                    color: '#FFFFFF',
+                    fontSize: '16px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  +5 ходов
+                </button>
+                <button
+                  onClick={() => loadLevel(levelNum)}
+                  style={{
+                    ...buttonStyle,
+                    padding: '12px 20px',
+                    fontSize: '16px',
+                    fontWeight: 600,
+                  }}
+                >
+                  Начать заново
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
       <div
         style={{
           height: '30px',
-          marginTop: '14px',
+          marginTop: '12px',
           fontSize: '16px',
           fontWeight: 600,
           color: theme.accent,
