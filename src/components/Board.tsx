@@ -16,6 +16,7 @@ import {
 import { getLevel } from '../game/levels';
 import { music, sound } from '../game/sound';
 import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
+import { ResultScreen } from './ResultScreen';
 import { TileIcon } from './TileIcon';
 
 const GRID_SIZE = 6;
@@ -39,6 +40,10 @@ function getGoalCurrent(goal: LevelGoal, progress: GoalProgress): number {
   if (goal.type === 'collect') return Math.min(goal.target, progress.collected[goal.kind] || 0);
   if (goal.type === 'ice') return Math.min(goal.target, progress.iceCleared);
   return Math.min(goal.target, progress.dropped);
+}
+
+function getGoalIcon(goal: LevelGoal): string {
+  return goal.type === 'collect' ? KIND_EMOJI[goal.kind] : goal.type === 'ice' ? '❄️' : '🧺';
 }
 
 function isAllGoalsMet(goals: LevelGoal[], progress: GoalProgress): boolean {
@@ -261,12 +266,14 @@ export const Board: React.FC = () => {
 
     if (isAllGoalsMet(level.goals, runningProgress)) {
       sound.win(soundOn);
+      await sleep(350);
       setStatus('won');
       setIsBusy(false);
       return;
     }
 
     if (nextMoves <= 0) {
+      await sleep(350);
       setStatus('lost');
       setIsBusy(false);
       return;
@@ -468,8 +475,6 @@ export const Board: React.FC = () => {
           {level.goals.map((g, idx) => {
             const curr = getGoalCurrent(g, progress);
             const done = curr >= g.target;
-            const icon =
-              g.type === 'collect' ? KIND_EMOJI[g.kind] : g.type === 'ice' ? '❄️' : '🧺';
             return (
               <div
                 key={idx}
@@ -489,7 +494,7 @@ export const Board: React.FC = () => {
                   color: done ? theme.success : theme.text,
                 }}
               >
-                <span>{icon}</span>
+                <span>{getGoalIcon(g)}</span>
                 <span>{done ? '✓' : `${curr}/${g.target}`}</span>
               </div>
             );
@@ -617,84 +622,34 @@ export const Board: React.FC = () => {
           })
         )}
 
-        {/* Экран победы или окончания ходов */}
         {status !== 'playing' && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              borderRadius: '24px',
-              backgroundColor: isDark ? 'rgba(32,30,27,0.88)' : 'rgba(250,245,236,0.9)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '24px',
-              textAlign: 'center',
-              gap: '14px',
-              zIndex: 10,
+          <ResultScreen
+            status={status}
+            levelId={level.id}
+            movesLeft={movesLeft}
+            totalMoves={level.moves}
+            score={displayScore}
+            goals={level.goals.map((g) => ({
+              icon: getGoalIcon(g),
+              curr: getGoalCurrent(g, progress),
+              target: g.target,
+            }))}
+            isDark={isDark}
+            colors={{
+              text: theme.text,
+              muted: theme.muted,
+              accent: theme.accent,
+              success: theme.success,
+              card: theme.card,
+              panel: theme.panel,
             }}
-          >
-            <div style={{ fontSize: '42px' }}>{status === 'won' ? '🌸' : '🌿'}</div>
-            <div style={{ fontSize: '24px', fontWeight: 700 }}>
-              {status === 'won' ? `Уровень ${level.id} пройден!` : 'Ходы закончились'}
-            </div>
-            <div style={{ fontSize: '15px', color: theme.muted }}>
-              {status === 'won'
-                ? 'Замечательная работа! Можно переходить дальше.'
-                : 'Ничего страшного — можно добавить ходы или начать заново.'}
-            </div>
-
-            {status === 'won' ? (
-              <button
-                onClick={() => loadLevel(levelNum + 1)}
-                style={{
-                  padding: '13px 26px',
-                  borderRadius: '16px',
-                  border: 'none',
-                  backgroundColor: theme.success,
-                  color: '#FFFFFF',
-                  fontSize: '17px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Следующий уровень →
-              </button>
-            ) : (
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button
-                  onClick={() => {
-                    setMovesLeft(5);
-                    setStatus('playing');
-                  }}
-                  style={{
-                    padding: '12px 20px',
-                    borderRadius: '16px',
-                    border: 'none',
-                    backgroundColor: theme.accent,
-                    color: '#FFFFFF',
-                    fontSize: '16px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  +5 ходов
-                </button>
-                <button
-                  onClick={() => loadLevel(levelNum)}
-                  style={{
-                    ...buttonStyle,
-                    padding: '12px 20px',
-                    fontSize: '16px',
-                    fontWeight: 600,
-                  }}
-                >
-                  Начать заново
-                </button>
-              </div>
-            )}
-          </div>
+            onNext={() => loadLevel(levelNum + 1)}
+            onExtra={() => {
+              setMovesLeft(5);
+              setStatus('playing');
+            }}
+            onRetry={() => loadLevel(levelNum)}
+          />
         )}
       </div>
 
