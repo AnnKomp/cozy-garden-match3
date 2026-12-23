@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   createBoard,
   findMatches,
+  getClearingCells,
   hasValidMoves,
   isAdjacent,
   resolveMatches,
@@ -43,6 +44,7 @@ interface FloatingPopup {
 
 export const Board: React.FC = () => {
   const [board, setBoard] = useState<BoardType>(() => createBoard(GRID_SIZE, GRID_SIZE));
+  const [clearingKeys, setClearingKeys] = useState<Set<string>>(() => new Set());
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
   const [displayScore, setDisplayScore] = useState<number>(() =>
     Number(localStorage.getItem('mom_score') || 0)
@@ -137,7 +139,7 @@ export const Board: React.FC = () => {
 
     let current = swapTiles(board, a, b);
     setBoard(current);
-    await sleep(220);
+    await sleep(200);
 
     let matches = findMatches(current);
     if (matches.length === 0) {
@@ -153,7 +155,13 @@ export const Board: React.FC = () => {
     let movedPos: Pos | undefined = b;
 
     while (matches.length > 0) {
+      // 1. Плавно анимируем исчезновение совпавших клеток
       sound.match(soundOn, comboStep);
+      setClearingKeys(getClearingCells(current, matches));
+      await sleep(270);
+
+      // 2. Убираем совпавшие и плавно опускаем новые
+      setClearingKeys(new Set());
       const { nextBoard, clearedCount } = resolveMatches(current, matches, movedPos);
       const stepPoints = clearedCount * 10 * (comboStep + 1);
       runningScore += stepPoints;
@@ -165,7 +173,7 @@ export const Board: React.FC = () => {
       current = nextBoard;
       movedPos = undefined;
       setBoard(current);
-      await sleep(300);
+      await sleep(260);
       matches = findMatches(current);
     }
 
@@ -272,9 +280,14 @@ export const Board: React.FC = () => {
           20% { opacity: 1; transform: translateY(0) scale(1); }
           100% { opacity: 0; transform: translateY(-28px) scale(1.04); }
         }
-        @keyframes tilePopIn {
-          0% { opacity: 0.2; transform: scale(0.76); }
-          100% { opacity: 1; transform: scale(1); }
+        @keyframes tileDropIn {
+          0% { opacity: 0; transform: translateY(-18px) scale(0.86); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes tileVanish {
+          0% { opacity: 1; transform: scale(1); }
+          35% { opacity: 0.95; transform: scale(1.1); }
+          100% { opacity: 0; transform: scale(0.35); }
         }
       `}</style>
 
@@ -430,6 +443,7 @@ export const Board: React.FC = () => {
         {board.map((row, r) =>
           row.map((tile, c) => {
             const isSelected = selected?.row === r && selected?.col === c;
+            const isClearing = clearingKeys.has(`${r},${c}`);
             return (
               <div
                 key={tile?.id ?? `${r}-${c}`}
@@ -443,17 +457,23 @@ export const Board: React.FC = () => {
                   justifyContent: 'center',
                   border: isSelected
                     ? `3px solid ${theme.accent}`
-                    : isDark
-                      ? '1px solid rgba(255,255,255,0.06)'
-                      : '1px solid rgba(255,255,255,0.85)',
+                    : isClearing
+                      ? `2px solid ${theme.accent}`
+                      : isDark
+                        ? '1px solid rgba(255,255,255,0.06)'
+                        : '1px solid rgba(255,255,255,0.85)',
                   boxShadow: isSelected
                     ? `0 0 0 2px ${theme.accent}33`
-                    : isDark
-                      ? '0 3px 6px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)'
-                      : '0 3px 6px rgba(62,56,50,0.09), inset 0 1px 0 rgba(255,255,255,0.9)',
+                    : isClearing
+                      ? `0 0 12px ${theme.accent}55`
+                      : isDark
+                        ? '0 3px 6px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)'
+                        : '0 3px 6px rgba(62,56,50,0.09), inset 0 1px 0 rgba(255,255,255,0.9)',
                   transition: 'transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease',
                   transform: isSelected ? 'scale(0.93)' : 'scale(1)',
-                  animation: 'tilePopIn 0.22s ease-out',
+                  animation: isClearing
+                    ? 'tileVanish 0.27s ease-in forwards'
+                    : 'tileDropIn 0.24s ease-out',
                   cursor: 'pointer',
                 }}
               >

@@ -73,39 +73,20 @@ export function findMatches(board: Board): MatchGroup[] {
   return groups;
 }
 
-export function resolveMatches(
-  board: Board,
-  groups: MatchGroup[],
-  lastMoved?: Pos
-): { nextBoard: Board; clearedCount: number } {
+export function getClearingCells(board: Board, groups: MatchGroup[]): Set<string> {
   const rows = board.length;
   const cols = board[0].length;
-  const copy = board.map((r) => [...r]);
   const toClear = new Set<string>();
   const key = (r: number, c: number) => `${r},${c}`;
 
-  const spawns: { pos: Pos; kind: TileKind; special: SpecialType }[] = [];
-
   for (const g of groups) {
     for (const cell of g.cells) toClear.add(key(cell.row, cell.col));
-
-    if (g.cells.length >= 4) {
-      const anchor =
-        (lastMoved && g.cells.find((p) => p.row === lastMoved.row && p.col === lastMoved.col)) ||
-        g.cells[Math.floor(g.cells.length / 2)];
-      const baseTile = copy[anchor.row][anchor.col];
-      if (baseTile) {
-        const special: SpecialType =
-          g.cells.length >= 5 ? 'bomb' : g.orientation === 'h' ? 'row' : 'col';
-        spawns.push({ pos: anchor, kind: baseTile.kind, special });
-      }
-    }
   }
 
   const queue = Array.from(toClear);
   while (queue.length > 0) {
     const [r, c] = queue.pop()!.split(',').map(Number);
-    const tile = copy[r][c];
+    const tile = board[r][c];
     if (!tile || tile.special === 'none') continue;
 
     const extras: Pos[] = [];
@@ -126,6 +107,35 @@ export function resolveMatches(
       if (!toClear.has(k)) {
         toClear.add(k);
         queue.push(k);
+      }
+    }
+  }
+
+  return toClear;
+}
+
+export function resolveMatches(
+  board: Board,
+  groups: MatchGroup[],
+  lastMoved?: Pos
+): { nextBoard: Board; clearedCount: number } {
+  const rows = board.length;
+  const cols = board[0].length;
+  const copy = board.map((r) => [...r]);
+  const toClear = getClearingCells(board, groups);
+
+  const spawns: { pos: Pos; kind: TileKind; special: SpecialType }[] = [];
+
+  for (const g of groups) {
+    if (g.cells.length >= 4) {
+      const anchor =
+        (lastMoved && g.cells.find((p) => p.row === lastMoved.row && p.col === lastMoved.col)) ||
+        g.cells[Math.floor(g.cells.length / 2)];
+      const baseTile = copy[anchor.row][anchor.col];
+      if (baseTile) {
+        const special: SpecialType =
+          g.cells.length >= 5 ? 'bomb' : g.orientation === 'h' ? 'row' : 'col';
+        spawns.push({ pos: anchor, kind: baseTile.kind, special });
       }
     }
   }
