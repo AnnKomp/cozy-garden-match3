@@ -7,43 +7,169 @@ interface Props {
   isDark: boolean;
 }
 
-const PALETTE: Record<TileKind, { light: string; dark: string }> = {
-  flower: { light: '#C96A5B', dark: '#D98273' },
-  berry:  { light: '#8B5E83', dark: '#B084A8' },
-  leaf:   { light: '#5F8D6B', dark: '#7CAD89' },
-  sun:    { light: '#D49A3A', dark: '#E2B05B' },
-  drop:   { light: '#5A7FA3', dark: '#7EA3C7' },
-  gem:    { light: '#4E8C8A', dark: '#70B0AE' },
+const PALETTE: Record<
+  TileKind,
+  { main: string; light: string; dark: string; accent: string }
+> = {
+  flower: { main: '#C96A5B', light: '#E39081', dark: '#9E4B3E', accent: '#E8B858' },
+  berry:  { main: '#8B5E83', light: '#B385AB', dark: '#633D5D', accent: '#6B9975' },
+  leaf:   { main: '#5F8D6B', light: '#86B592', dark: '#41694C', accent: '#DDE8D8' },
+  sun:    { main: '#D49A3A', light: '#EDBE6B', dark: '#A6721F', accent: '#FFF1CC' },
+  drop:   { main: '#5A7FA3', light: '#89ACC9', dark: '#3D5E7D', accent: '#E0EEF7' },
+  gem:    { main: '#4E8C8A', light: '#7AB8B6', dark: '#326664', accent: '#D8F2F0' },
 };
 
 export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
-  const fill = isDark ? PALETTE[kind].dark : PALETTE[kind].light;
+  const c = PALETTE[kind];
 
   return (
-    <div style={{ position: 'relative', width: '78%', height: '78%' }}>
+    <div
+      style={{
+        position: 'relative',
+        width: '82%',
+        height: '82%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        filter: isDark
+          ? 'drop-shadow(0 3px 4px rgba(0,0,0,0.35))'
+          : 'drop-shadow(0 3px 3px rgba(62,56,50,0.14))',
+      }}
+    >
       <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
         {kind === 'flower' && (
-          <g fill={fill}>
-            <circle cx="32" cy="18" r="10" />
-            <circle cx="46" cy="28" r="10" />
-            <circle cx="40" cy="45" r="10" />
-            <circle cx="24" cy="45" r="10" />
-            <circle cx="18" cy="28" r="10" />
-            <circle cx="32" cy="32" r="7" fill={isDark ? '#24221F' : '#F4EFE6'} />
+          <g>
+            {[0, 72, 144, 216, 288].map((angle) => (
+              <ellipse
+                key={angle}
+                cx="32"
+                cy="18"
+                rx="9.5"
+                ry="13"
+                fill={c.main}
+                transform={`rotate(${angle} 32 32)`}
+              />
+            ))}
+            {[0, 72, 144, 216, 288].map((angle) => (
+              <ellipse
+                key={`in-${angle}`}
+                cx="32"
+                cy="21"
+                rx="4.5"
+                ry="7"
+                fill={c.light}
+                opacity="0.65"
+                transform={`rotate(${angle} 32 32)`}
+              />
+            ))}
+            <circle cx="32" cy="32" r="9" fill={c.dark} opacity="0.25" />
+            <circle cx="32" cy="32" r="7.5" fill={c.accent} />
+            <circle cx="29.5" cy="29.5" r="2.2" fill="#FFF7DF" opacity="0.85" />
           </g>
         )}
+
         {kind === 'leaf' && (
-          <path d="M14 50 C14 22, 34 10, 52 12 C50 32, 38 50, 14 50 Z" fill={fill} />
+          <g>
+            <path
+              d="M14 50 C12 24, 30 10, 52 12 C52 34, 38 52, 14 50 Z"
+              fill={c.main}
+            />
+            <path
+              d="M14 50 C12 24, 30 10, 52 12 C38 26, 26 38, 14 50 Z"
+              fill={c.light}
+              opacity="0.45"
+            />
+            <path
+              d="M12 52 Q30 34 48 16"
+              stroke={c.accent}
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.85"
+            />
+            <path
+              d="M25 39 L24 27 M34 30 L33 20 M29 35 L40 34"
+              stroke={c.accent}
+              strokeWidth="2"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.65"
+            />
+          </g>
         )}
+
         {kind === 'berry' && (
-          <path d="M32 10 L54 48 Q56 54 48 54 L16 54 Q8 54 10 48 Z" fill={fill} />
+          <g>
+            {/* Листики сверху */}
+            <path d="M32 16 C26 10, 20 11, 20 16 C24 18, 28 18, 32 16 Z" fill={c.accent} />
+            <path d="M32 16 C38 10, 44 11, 44 16 C40 18, 36 18, 32 16 Z" fill={c.accent} />
+            <path d="M32 16 L32 9" stroke={c.accent} strokeWidth="2.8" strokeLinecap="round" />
+            {/* Гроздь ежевики/сливы */}
+            <circle cx="24" cy="28" r="9.5" fill={c.main} />
+            <circle cx="40" cy="28" r="9.5" fill={c.main} />
+            <circle cx="21" cy="39" r="9" fill={c.dark} opacity="0.85" />
+            <circle cx="43" cy="39" r="9" fill={c.dark} opacity="0.85" />
+            <circle cx="32" cy="34" r="10.5" fill={c.main} />
+            <circle cx="32" cy="46" r="9.5" fill={c.main} />
+            {/* Мягкие блики */}
+            <circle cx="29" cy="30" r="3" fill={c.light} opacity="0.7" />
+            <circle cx="22" cy="25" r="2.4" fill={c.light} opacity="0.6" />
+            <circle cx="30" cy="43" r="2.4" fill={c.light} opacity="0.55" />
+          </g>
         )}
-        {kind === 'sun' && <circle cx="32" cy="32" r="20" fill={fill} />}
+
+        {kind === 'sun' && (
+          <g>
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+              <ellipse
+                key={angle}
+                cx="32"
+                cy="11"
+                rx="3.2"
+                ry="6"
+                fill={c.main}
+                opacity="0.85"
+                transform={`rotate(${angle} 32 32)`}
+              />
+            ))}
+            <circle cx="32" cy="32" r="16" fill={c.main} />
+            <circle cx="32" cy="32" r="12.5" fill={c.light} />
+            <circle cx="27" cy="27" r="4.5" fill={c.accent} opacity="0.75" />
+          </g>
+        )}
+
         {kind === 'drop' && (
-          <path d="M32 10 C32 10, 52 32, 52 42 A20 20 0 1 1 12 42 C12 32, 32 10, 32 10 Z" fill={fill} />
+          <g>
+            <path
+              d="M32 9 C32 9, 51 30, 51 41 A19 19 0 1 1 13 41 C13 30, 32 9, 32 9 Z"
+              fill={c.main}
+            />
+            <path
+              d="M32 14 C32 14, 46 31, 46 40 A14 14 0 0 1 20 46 C26 49, 43 47, 45 36 C46 30, 32 14, 32 14 Z"
+              fill={c.dark}
+              opacity="0.3"
+            />
+            <path
+              d="M23 36 C21 31, 24 23, 29 18"
+              stroke={c.accent}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.8"
+            />
+            <circle cx="23" cy="43" r="2.3" fill={c.accent} opacity="0.7" />
+          </g>
         )}
+
         {kind === 'gem' && (
-          <rect x="16" y="16" width="32" height="32" rx="6" transform="rotate(45 32 32)" fill={fill} />
+          <g>
+            <polygon points="32,8 54,32 32,56 10,32" fill={c.main} />
+            <polygon points="32,8 54,32 32,32" fill={c.light} opacity="0.75" />
+            <polygon points="32,8 10,32 32,32" fill={c.light} opacity="0.35" />
+            <polygon points="32,56 54,32 32,32" fill={c.dark} opacity="0.4" />
+            <polygon points="32,19 43,32 32,45 21,32" fill={c.accent} opacity="0.45" />
+            <polygon points="32,19 43,32 32,32" fill="#FFFFFF" opacity="0.45" />
+          </g>
         )}
       </svg>
 
@@ -51,20 +177,35 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
         <span
           style={{
             position: 'absolute',
-            inset: -4,
-            borderRadius: '12px',
-            border: `2px solid ${isDark ? '#F4EFE6' : '#3E3832'}`,
+            inset: -3,
+            borderRadius: '14px',
+            border: `2.5px solid ${isDark ? '#E8C57B' : '#B87D3B'}`,
+            boxShadow: isDark
+              ? '0 0 10px rgba(232,197,123,0.4)'
+              : '0 0 10px rgba(184,125,59,0.32)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '14px',
-            fontWeight: 700,
-            color: isDark ? '#F4EFE6' : '#3E3832',
-            backgroundColor: isDark ? 'rgba(36,34,31,0.35)' : 'rgba(244,239,230,0.45)',
             pointerEvents: 'none',
           }}
         >
-          {special === 'row' ? '↔' : special === 'col' ? '↕' : '✦'}
+          <span
+            style={{
+              backgroundColor: isDark ? 'rgba(36,34,31,0.82)' : 'rgba(250,246,239,0.88)',
+              color: isDark ? '#F4DFA8' : '#8A561E',
+              borderRadius: '999px',
+              width: '24px',
+              height: '24px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '14px',
+              fontWeight: 700,
+              boxShadow: '0 2px 4px rgba(0,0,0,0.18)',
+            }}
+          >
+            {special === 'row' ? '↔' : special === 'col' ? '↕' : '✦'}
+          </span>
         </span>
       )}
     </div>
