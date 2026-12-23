@@ -3,7 +3,9 @@ let ctx: AudioContext | null = null;
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!ctx) {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     ctx = new AudioCtx();
   }
@@ -18,7 +20,8 @@ function playTone(
   duration: number,
   volume = 0.12,
   type: OscillatorType = 'sine',
-  delay = 0
+  delay = 0,
+  attack = 0.015
 ) {
   const audio = getContext();
   if (!audio) return;
@@ -31,18 +34,61 @@ function playTone(
   osc.frequency.setValueAtTime(freq, now);
 
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(volume, now + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(gain);
   gain.connect(audio.destination);
 
   osc.start(now);
-  osc.stop(now + duration + 0.02);
+  osc.stop(now + duration + 0.05);
 }
 
 // Теплая пентатоника (C5, D5, E5, G5, A5, C6, D6, E6)
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
+// Спокойные аккорды для фоновой музыки (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+const CHORDS: number[][] = [
+  [261.63, 329.63, 493.88],
+  [220.0, 329.63, 392.0],
+  [174.61, 261.63, 329.63],
+  [196.0, 293.66, 329.63],
+];
+
+const MELODY_NOTES = [523.25, 659.25, 587.33, 493.88, 440.0, 523.25, 392.0, 440.0];
+
+let musicTimer: number | null = null;
+let stepIndex = 0;
+
+function playMusicStep() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const chord = CHORDS[stepIndex % CHORDS.length];
+  chord.forEach((freq, i) => {
+    playTone(freq, 3.2, 0.022, 'sine', i * 0.12, 0.6);
+  });
+
+  const melodyFreq = MELODY_NOTES[stepIndex % MELODY_NOTES.length];
+  playTone(melodyFreq, 1.8, 0.02, 'triangle', 1.1, 0.08);
+  stepIndex += 1;
+}
+
+export const music = {
+  start() {
+    if (musicTimer !== null) return;
+    getContext();
+    playMusicStep();
+    musicTimer = window.setInterval(playMusicStep, 2600);
+  },
+  stop() {
+    if (musicTimer !== null) {
+      window.clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  },
+  isRunning() {
+    return musicTimer !== null;
+  },
+};
 
 export const sound = {
   select(enabled: boolean) {

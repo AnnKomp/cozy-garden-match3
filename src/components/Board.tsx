@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   createBoard,
   findMatches,
@@ -7,7 +7,7 @@ import {
   resolveMatches,
   swapTiles,
 } from '../game/engine';
-import { sound } from '../game/sound';
+import { music, sound } from '../game/sound';
 import { Board as BoardType, Pos } from '../game/types';
 import { TileIcon } from './TileIcon';
 
@@ -19,11 +19,22 @@ export const Board: React.FC = () => {
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
   const [isDark, setIsDark] = useState<boolean>(() => localStorage.getItem('mom_theme') === 'dark');
   const [soundOn, setSoundOn] = useState<boolean>(() => localStorage.getItem('mom_sound') !== 'off');
+  const [musicOn, setMusicOn] = useState<boolean>(() => localStorage.getItem('mom_music') !== 'off');
   const [selected, setSelected] = useState<Pos | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string>('');
 
   const pointerStart = useRef<{ pos: Pos; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    return () => music.stop();
+  }, []);
+
+  const ensureMusicStarted = () => {
+    if (musicOn && !music.isRunning()) {
+      music.start();
+    }
+  };
 
   const toggleTheme = () => {
     const next = !isDark;
@@ -36,6 +47,17 @@ export const Board: React.FC = () => {
     setSoundOn(next);
     localStorage.setItem('mom_sound', next ? 'on' : 'off');
     if (next) sound.select(true);
+  };
+
+  const toggleMusic = () => {
+    const next = !musicOn;
+    setMusicOn(next);
+    localStorage.setItem('mom_music', next ? 'on' : 'off');
+    if (next) {
+      music.start();
+    } else {
+      music.stop();
+    }
   };
 
   const trySwap = async (a: Pos, b: Pos) => {
@@ -90,6 +112,7 @@ export const Board: React.FC = () => {
 
   const handlePointerDown = (pos: Pos, e: React.PointerEvent) => {
     if (isBusy) return;
+    ensureMusicStarted();
     pointerStart.current = { pos, x: e.clientX, y: e.clientY };
   };
 
@@ -174,7 +197,20 @@ export const Board: React.FC = () => {
       >
         <div style={{ fontSize: '22px', fontWeight: 600 }}>Очки: {score}</div>
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button onClick={toggleSound} style={buttonStyle} aria-label="Переключить звук">
+          <button
+            onClick={toggleMusic}
+            style={{ ...buttonStyle, opacity: musicOn ? 1 : 0.45 }}
+            aria-label="Переключить музыку"
+            title="Фоновая музыка"
+          >
+            🎵
+          </button>
+          <button
+            onClick={toggleSound}
+            style={buttonStyle}
+            aria-label="Переключить звуки"
+            title="Звуки эффектов"
+          >
             {soundOn ? '🔊' : '🔇'}
           </button>
           <button onClick={toggleTheme} style={buttonStyle}>
