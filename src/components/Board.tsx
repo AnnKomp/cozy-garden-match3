@@ -29,6 +29,7 @@ import {
 import { music, sound } from '../game/sound';
 import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
 import { DailyReward } from './DailyReward';
+import { GardenScreen } from './GardenScreen';
 import { ResultScreen } from './ResultScreen';
 import { TileIcon } from './TileIcon';
 
@@ -94,7 +95,9 @@ export const Board: React.FC = () => {
   const [daily, setDaily] = useState<DailyState>(() => loadDaily());
   const [showDaily, setShowDaily] = useState<boolean>(() => canClaimToday(loadDaily()));
   const [lastReward, setLastReward] = useState<Partial<Inventory> | null>(null);
+  const [gardenMode, setGardenMode] = useState<'reward' | 'browse' | null>(null);
   const claimable = canClaimToday(daily);
+  const gardenDone = levelNum - 1;
 
   const [clearingKeys, setClearingKeys] = useState<Set<string>>(() => new Set());
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
@@ -511,6 +514,9 @@ export const Board: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '7px' }}>
+          <button onClick={() => setGardenMode('browse')} style={buttonStyle} aria-label="Мой сад">
+            🌱
+          </button>
           <button onClick={openDaily} style={{ ...buttonStyle, position: 'relative' }} aria-label="Подарок дня">
             🎁
             {claimable && (
@@ -733,7 +739,10 @@ export const Board: React.FC = () => {
               card: theme.card,
               panel: theme.panel,
             }}
-            onNext={() => loadLevel(levelNum + 1)}
+            onNext={() => {
+              loadLevel(levelNum + 1);
+              setGardenMode('reward');
+            }}
             onExtra={() => {
               setMovesLeft(5);
               setStatus('playing');
@@ -831,6 +840,23 @@ export const Board: React.FC = () => {
           lastReward={lastReward}
           onClaim={handleClaim}
           onClose={() => setShowDaily(false)}
+        />
+      )}
+
+      {gardenMode && (
+        <GardenScreen
+          mode={gardenMode}
+          gardenDone={gardenDone}
+          isDark={isDark}
+          colors={{
+            text: theme.text,
+            muted: theme.muted,
+            accent: theme.accent,
+            success: theme.success,
+            card: theme.card,
+            panel: theme.panel,
+          }}
+          onClose={() => setGardenMode(null)}
         />
       )}
     </div>
