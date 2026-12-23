@@ -1,6 +1,6 @@
 export type TileKind = 'flower' | 'berry' | 'leaf' | 'sun' | 'drop' | 'gem';
 
-export type SpecialType = 'none' | 'row' | 'col' | 'bomb';
+export type SpecialType = 'none' | 'row' | 'col' | 'bomb' | 'rainbow';
 
 export interface Tile {
   id: string;

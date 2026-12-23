@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  clearCellsAndRefill,
   createBoard,
   findMatches,
   getClearingCells,
+  getDirectCombo,
   hasValidMoves,
   isAdjacent,
   resolveMatches,
@@ -101,6 +103,13 @@ export const Board: React.FC = () => {
     }, 950);
   };
 
+  const showNotice = (text: string, ms = 1200) => {
+    setNotice(text);
+    window.setTimeout(() => {
+      setNotice((curr) => (curr === text ? '' : curr));
+    }, ms);
+  };
+
   const ensureMusicStarted = () => {
     if (musicOn && !music.isRunning()) {
       music.start();
@@ -137,12 +146,37 @@ export const Board: React.FC = () => {
     setSelected(null);
     sound.swap(soundOn);
 
+    let runningScore = score;
+    let comboStep = 0;
+
+    // 1. Проверяем прямое комбо бонусов (например, Радужный + фишка, Бомба + Линия и т.д.)
+    const directCombo = getDirectCombo(board, a, b);
     let current = swapTiles(board, a, b);
     setBoard(current);
     await sleep(200);
 
+    if (directCombo) {
+      sound.bonus(soundOn);
+      showNotice(directCombo.label, 1400);
+      setClearingKeys(directCombo.cells);
+      await sleep(320);
+
+      setClearingKeys(new Set());
+      const { nextBoard, clearedCount } = clearCellsAndRefill(current, directCombo.cells);
+      const pts = clearedCount * 15;
+      runningScore += pts;
+      setScore(runningScore);
+      localStorage.setItem('mom_score', String(runningScore));
+      spawnPopup(pts, 1);
+
+      current = nextBoard;
+      comboStep = 1;
+      setBoard(current);
+      await sleep(260);
+    }
+
     let matches = findMatches(current);
-    if (matches.length === 0) {
+    if (!directCombo && matches.length === 0) {
       sound.invalid(soundOn);
       setBoard(board);
       await sleep(200);
@@ -150,19 +184,20 @@ export const Board: React.FC = () => {
       return;
     }
 
-    let runningScore = score;
-    let comboStep = 0;
     let movedPos: Pos | undefined = b;
 
     while (matches.length > 0) {
-      // 1. Плавно анимируем исчезновение совпавших клеток
       sound.match(soundOn, comboStep);
       setClearingKeys(getClearingCells(current, matches));
       await sleep(270);
 
-      // 2. Убираем совпавшие и плавно опускаем новые
       setClearingKeys(new Set());
-      const { nextBoard, clearedCount } = resolveMatches(current, matches, movedPos);
+      const { nextBoard, clearedCount, spawnedLabel } = resolveMatches(current, matches, movedPos);
+      if (spawnedLabel) {
+        sound.bonus(soundOn);
+        showNotice(spawnedLabel, 1100);
+      }
+
       const stepPoints = clearedCount * 10 * (comboStep + 1);
       runningScore += stepPoints;
       setScore(runningScore);
@@ -286,12 +321,12 @@ export const Board: React.FC = () => {
         }
         @keyframes tileVanish {
           0% { opacity: 1; transform: scale(1); }
-          35% { opacity: 0.95; transform: scale(1.1); }
-          100% { opacity: 0; transform: scale(0.35); }
+          35% { opacity: 0.95; transform: scale(1.12); }
+          100% { opacity: 0; transform: scale(0.32); }
         }
       `}</style>
 
-      {/* Верхняя панель: заголовок и кнопки */}
+      {/* Верхняя панель */}
       <div
         style={{
           width: '100%',
@@ -444,13 +479,18 @@ export const Board: React.FC = () => {
           row.map((tile, c) => {
             const isSelected = selected?.row === r && selected?.col === c;
             const isClearing = clearingKeys.has(`${r},${c}`);
+            const isBonus = tile && tile.special !== 'none';
             return (
               <div
                 key={tile?.id ?? `${r}-${c}`}
                 onPointerDown={(e) => handlePointerDown({ row: r, col: c }, e)}
                 onPointerUp={(e) => handlePointerUp({ row: r, col: c }, e)}
                 style={{
-                  backgroundColor: theme.cell,
+                  backgroundColor: isBonus
+                    ? isDark
+                      ? '#433C31'
+                      : '#FFF8EA'
+                    : theme.cell,
                   borderRadius: '16px',
                   display: 'flex',
                   alignItems: 'center',
@@ -459,16 +499,20 @@ export const Board: React.FC = () => {
                     ? `3px solid ${theme.accent}`
                     : isClearing
                       ? `2px solid ${theme.accent}`
-                      : isDark
-                        ? '1px solid rgba(255,255,255,0.06)'
-                        : '1px solid rgba(255,255,255,0.85)',
+                      : isBonus
+                        ? `2px solid ${theme.accent}99`
+                        : isDark
+                          ? '1px solid rgba(255,255,255,0.06)'
+                          : '1px solid rgba(255,255,255,0.85)',
                   boxShadow: isSelected
                     ? `0 0 0 2px ${theme.accent}33`
                     : isClearing
-                      ? `0 0 12px ${theme.accent}55`
-                      : isDark
-                        ? '0 3px 6px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)'
-                        : '0 3px 6px rgba(62,56,50,0.09), inset 0 1px 0 rgba(255,255,255,0.9)',
+                      ? `0 0 14px ${theme.accent}66`
+                      : isBonus
+                        ? `0 0 10px ${theme.accent}33`
+                        : isDark
+                          ? '0 3px 6px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)'
+                          : '0 3px 6px rgba(62,56,50,0.09), inset 0 1px 0 rgba(255,255,255,0.9)',
                   transition: 'transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease',
                   transform: isSelected ? 'scale(0.93)' : 'scale(1)',
                   animation: isClearing
@@ -484,7 +528,15 @@ export const Board: React.FC = () => {
         )}
       </div>
 
-      <div style={{ height: '28px', marginTop: '14px', fontSize: '15px', color: theme.muted }}>
+      <div
+        style={{
+          height: '30px',
+          marginTop: '14px',
+          fontSize: '16px',
+          fontWeight: 600,
+          color: theme.accent,
+        }}
+      >
         {notice}
       </div>
     </div>

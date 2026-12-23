@@ -19,8 +19,46 @@ const PALETTE: Record<
   gem:    { main: '#4E8C8A', light: '#7AB8B6', dark: '#326664', accent: '#D8F2F0' },
 };
 
+const RAINBOW_PETALS = ['#C96A5B', '#D49A3A', '#5F8D6B', '#4E8C8A', '#5A7FA3', '#8B5E83'];
+
 export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
   const c = PALETTE[kind];
+
+  // Отдельная красивая иллюстрация для Радужного цветка (5 в ряд)
+  if (special === 'rainbow') {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          width: '88%',
+          height: '88%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          filter: isDark
+            ? 'drop-shadow(0 0 8px rgba(232,197,123,0.45))'
+            : 'drop-shadow(0 3px 6px rgba(184,125,59,0.3))',
+        }}
+      >
+        <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+          <circle cx="32" cy="32" r="26" fill={isDark ? '#3D372E' : '#FFF7E8'} opacity="0.9" />
+          {RAINBOW_PETALS.map((color, i) => (
+            <ellipse
+              key={color}
+              cx="32"
+              cy="16"
+              rx="7.5"
+              ry="12"
+              fill={color}
+              transform={`rotate(${i * 60} 32 32)`}
+            />
+          ))}
+          <circle cx="32" cy="32" r="9.5" fill="#E8B858" />
+          <circle cx="32" cy="32" r="5" fill="#FFF7DF" />
+        </svg>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -70,10 +108,7 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
 
         {kind === 'leaf' && (
           <g>
-            <path
-              d="M14 50 C12 24, 30 10, 52 12 C52 34, 38 52, 14 50 Z"
-              fill={c.main}
-            />
+            <path d="M14 50 C12 24, 30 10, 52 12 C52 34, 38 52, 14 50 Z" fill={c.main} />
             <path
               d="M14 50 C12 24, 30 10, 52 12 C38 26, 26 38, 14 50 Z"
               fill={c.light}
@@ -100,18 +135,15 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
 
         {kind === 'berry' && (
           <g>
-            {/* Листики сверху */}
             <path d="M32 16 C26 10, 20 11, 20 16 C24 18, 28 18, 32 16 Z" fill={c.accent} />
             <path d="M32 16 C38 10, 44 11, 44 16 C40 18, 36 18, 32 16 Z" fill={c.accent} />
             <path d="M32 16 L32 9" stroke={c.accent} strokeWidth="2.8" strokeLinecap="round" />
-            {/* Гроздь ежевики/сливы */}
             <circle cx="24" cy="28" r="9.5" fill={c.main} />
             <circle cx="40" cy="28" r="9.5" fill={c.main} />
             <circle cx="21" cy="39" r="9" fill={c.dark} opacity="0.85" />
             <circle cx="43" cy="39" r="9" fill={c.dark} opacity="0.85" />
             <circle cx="32" cy="34" r="10.5" fill={c.main} />
             <circle cx="32" cy="46" r="9.5" fill={c.main} />
-            {/* Мягкие блики */}
             <circle cx="29" cy="30" r="3" fill={c.light} opacity="0.7" />
             <circle cx="22" cy="25" r="2.4" fill={c.light} opacity="0.6" />
             <circle cx="30" cy="43" r="2.4" fill={c.light} opacity="0.55" />
@@ -140,10 +172,7 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
 
         {kind === 'drop' && (
           <g>
-            <path
-              d="M32 9 C32 9, 51 30, 51 41 A19 19 0 1 1 13 41 C13 30, 32 9, 32 9 Z"
-              fill={c.main}
-            />
+            <path d="M32 9 C32 9, 51 30, 51 41 A19 19 0 1 1 13 41 C13 30, 32 9, 32 9 Z" fill={c.main} />
             <path
               d="M32 14 C32 14, 46 31, 46 40 A14 14 0 0 1 20 46 C26 49, 43 47, 45 36 C46 30, 32 14, 32 14 Z"
               fill={c.dark}
@@ -171,43 +200,28 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark }) => {
             <polygon points="32,19 43,32 32,32" fill="#FFFFFF" opacity="0.45" />
           </g>
         )}
-      </svg>
 
-      {special !== 'none' && (
-        <span
-          style={{
-            position: 'absolute',
-            inset: -3,
-            borderRadius: '14px',
-            border: `2.5px solid ${isDark ? '#E8C57B' : '#B87D3B'}`,
-            boxShadow: isDark
-              ? '0 0 10px rgba(232,197,123,0.4)'
-              : '0 0 10px rgba(184,125,59,0.32)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-          }}
-        >
-          <span
-            style={{
-              backgroundColor: isDark ? 'rgba(36,34,31,0.82)' : 'rgba(250,246,239,0.88)',
-              color: isDark ? '#F4DFA8' : '#8A561E',
-              borderRadius: '999px',
-              width: '24px',
-              height: '24px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '14px',
-              fontWeight: 700,
-              boxShadow: '0 2px 4px rgba(0,0,0,0.18)',
-            }}
-          >
-            {special === 'row' ? '↔' : special === 'col' ? '↕' : '✦'}
-          </span>
-        </span>
-      )}
+        {/* Визуал линейных бонусов (стрелки вдоль ряда или столбца) */}
+        {special === 'row' && (
+          <g opacity="0.92">
+            <rect x="4" y="27" width="56" height="10" rx="5" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.82" />
+            <path d="M14 32 L50 32 M18 26 L11 32 L18 38 M46 26 L53 32 L46 38" stroke="#D49A3A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </g>
+        )}
+        {special === 'col' && (
+          <g opacity="0.92">
+            <rect x="27" y="4" width="10" height="56" rx="5" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.82" />
+            <path d="M32 14 L32 50 M26 18 L32 11 L38 18 M26 46 L32 53 L38 46" stroke="#D49A3A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </g>
+        )}
+        {special === 'bomb' && (
+          <g>
+            <circle cx="32" cy="32" r="24" fill="none" stroke="#E8B858" strokeWidth="3.2" strokeDasharray="6 4" />
+            <circle cx="32" cy="32" r="11" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.88" />
+            <path d="M32 24 L34.5 29.5 L40 32 L34.5 34.5 L32 40 L29.5 34.5 L24 32 L29.5 29.5 Z" fill="#D49A3A" />
+          </g>
+        )}
+      </svg>
     </div>
   );
 };

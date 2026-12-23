@@ -44,10 +44,8 @@ function playTone(
   osc.stop(now + duration + 0.05);
 }
 
-// Теплая пентатоника (C5, D5, E5, G5, A5, C6, D6, E6)
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
 
-// Спокойные аккорды для фоновой музыки (Cmaj7 -> Am7 -> Fmaj7 -> G6)
 const CHORDS: number[][] = [
   [261.63, 329.63, 493.88],
   [220.0, 329.63, 392.0],
@@ -109,6 +107,12 @@ export const sound = {
     const baseIdx = Math.min(comboStep, PENTATONIC.length - 2);
     playTone(PENTATONIC[baseIdx], 0.24, 0.11, 'sine', 0);
     playTone(PENTATONIC[baseIdx + 1], 0.28, 0.09, 'triangle', 0.06);
+  },
+  bonus(enabled: boolean) {
+    if (!enabled) return;
+    [0, 2, 3, 5].forEach((idx, i) => {
+      playTone(PENTATONIC[idx], 0.34, 0.11, 'sine', i * 0.065);
+    });
   },
   shuffle(enabled: boolean) {
     if (!enabled) return;

@@ -47,7 +47,7 @@ export function findMatches(board: Board): MatchGroup[] {
     for (let c = 1; c <= cols; c++) {
       const prev = board[r][c - 1];
       const curr = c < cols ? board[r][c] : null;
-      if (curr && prev && curr.kind === prev.kind) {
+      if (curr && prev && curr.special !== 'rainbow' && prev.special !== 'rainbow' && curr.kind === prev.kind) {
         run.push({ row: r, col: c });
       } else {
         if (run.length >= 3) groups.push({ cells: run, orientation: 'h' });
@@ -61,7 +61,7 @@ export function findMatches(board: Board): MatchGroup[] {
     for (let r = 1; r <= rows; r++) {
       const prev = board[r - 1][c];
       const curr = r < rows ? board[r][c] : null;
-      if (curr && prev && curr.kind === prev.kind) {
+      if (curr && prev && curr.special !== 'rainbow' && prev.special !== 'rainbow' && curr.kind === prev.kind) {
         run.push({ row: r, col: c });
       } else {
         if (run.length >= 3) groups.push({ cells: run, orientation: 'v' });
@@ -73,17 +73,79 @@ export function findMatches(board: Board): MatchGroup[] {
   return groups;
 }
 
-export function getClearingCells(board: Board, groups: MatchGroup[]): Set<string> {
+// Проверка прямого комбо при свайпе двух бонусов или радужного цветка с любой фишкой
+export function getDirectCombo(
+  board: Board,
+  a: Pos,
+  b: Pos
+): { cells: Set<string>; label: string } | null {
+  const ta = board[a.row][a.col];
+  const tb = board[b.row][b.col];
+  if (!ta || !tb) return null;
+
   const rows = board.length;
   const cols = board[0].length;
-  const toClear = new Set<string>();
-  const key = (r: number, c: number) => `${r},${c}`;
+  const cells = new Set<string>();
+  const add = (r: number, c: number) => {
+    if (r >= 0 && r < rows && c >= 0 && c < cols) cells.add(`${r},${c}`);
+  };
 
-  for (const g of groups) {
-    for (const cell of g.cells) toClear.add(key(cell.row, cell.col));
+  // Радужный + Радужный -> очищает все поле
+  if (ta.special === 'rainbow' && tb.special === 'rainbow') {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) add(r, c);
+    return { cells, label: '✨ Садовое чудо! Все поле!' };
   }
 
+  // Радужный + любая фишка -> убирает все фишки этого цвета
+  if (ta.special === 'rainbow' || tb.special === 'rainbow') {
+    const targetKind = ta.special === 'rainbow' ? tb.kind : ta.kind;
+    add(a.row, a.col);
+    add(b.row, b.col);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (board[r][c]?.kind === targetKind) add(r, c);
+      }
+    }
+    return { cells: expandSpecials(board, cells), label: '🌸 Радужный цветок!' };
+  }
+
+  // Два обычных бонуса вместе
+  if (ta.special !== 'none' && tb.special !== 'none') {
+    const isLineA = ta.special === 'row' || ta.special === 'col';
+    const isLineB = tb.special === 'row' || tb.special === 'col';
+
+    if (isLineA && isLineB) {
+      for (let c = 0; c < cols; c++) add(b.row, c);
+      for (let r = 0; r < rows; r++) add(r, b.col);
+      return { cells: expandSpecials(board, cells), label: '↔↕ Крест-удар!' };
+    }
+
+    if (ta.special === 'bomb' && tb.special === 'bomb') {
+      for (let r = b.row - 2; r <= b.row + 2; r++) {
+        for (let c = b.col - 2; c <= b.col + 2; c++) add(r, c);
+      }
+      return { cells: expandSpecials(board, cells), label: '✦ Мега-взрыв 5×5!' };
+    }
+
+    // Бомба + Линия -> 3 ряда и 3 столбца
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let c = 0; c < cols; c++) add(b.row + dr, c);
+    }
+    for (let dc = -1; dc <= 1; dc++) {
+      for (let r = 0; r < rows; r++) add(r, b.col + dc);
+    }
+    return { cells: expandSpecials(board, cells), label: '✦ Большой крест!' };
+  }
+
+  return null;
+}
+
+function expandSpecials(board: Board, initial: Set<string>): Set<string> {
+  const rows = board.length;
+  const cols = board[0].length;
+  const toClear = new Set(initial);
   const queue = Array.from(toClear);
+
   while (queue.length > 0) {
     const [r, c] = queue.pop()!.split(',').map(Number);
     const tile = board[r][c];
@@ -100,10 +162,16 @@ export function getClearingCells(board: Board, groups: MatchGroup[]): Set<string
           extras.push({ row: y, col: x });
         }
       }
+    } else if (tile.special === 'rainbow') {
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (board[y][x]?.kind === tile.kind) extras.push({ row: y, col: x });
+        }
+      }
     }
 
     for (const p of extras) {
-      const k = key(p.row, p.col);
+      const k = `${p.row},${p.col}`;
       if (!toClear.has(k)) {
         toClear.add(k);
         queue.push(k);
@@ -114,31 +182,22 @@ export function getClearingCells(board: Board, groups: MatchGroup[]): Set<string
   return toClear;
 }
 
-export function resolveMatches(
+export function getClearingCells(board: Board, groups: MatchGroup[]): Set<string> {
+  const initial = new Set<string>();
+  for (const g of groups) {
+    for (const cell of g.cells) initial.add(`${cell.row},${cell.col}`);
+  }
+  return expandSpecials(board, initial);
+}
+
+export function clearCellsAndRefill(
   board: Board,
-  groups: MatchGroup[],
-  lastMoved?: Pos
+  toClear: Set<string>,
+  spawns: { pos: Pos; kind: TileKind; special: SpecialType }[] = []
 ): { nextBoard: Board; clearedCount: number } {
   const rows = board.length;
   const cols = board[0].length;
   const copy = board.map((r) => [...r]);
-  const toClear = getClearingCells(board, groups);
-
-  const spawns: { pos: Pos; kind: TileKind; special: SpecialType }[] = [];
-
-  for (const g of groups) {
-    if (g.cells.length >= 4) {
-      const anchor =
-        (lastMoved && g.cells.find((p) => p.row === lastMoved.row && p.col === lastMoved.col)) ||
-        g.cells[Math.floor(g.cells.length / 2)];
-      const baseTile = copy[anchor.row][anchor.col];
-      if (baseTile) {
-        const special: SpecialType =
-          g.cells.length >= 5 ? 'bomb' : g.orientation === 'h' ? 'row' : 'col';
-        spawns.push({ pos: anchor, kind: baseTile.kind, special });
-      }
-    }
-  }
 
   for (const k of toClear) {
     const [r, c] = k.split(',').map(Number);
@@ -166,16 +225,78 @@ export function resolveMatches(
   return { nextBoard: copy, clearedCount: toClear.size };
 }
 
+export function resolveMatches(
+  board: Board,
+  groups: MatchGroup[],
+  lastMoved?: Pos
+): { nextBoard: Board; clearedCount: number; spawnedLabel?: string } {
+  const toClear = getClearingCells(board, groups);
+  const spawns: { pos: Pos; kind: TileKind; special: SpecialType }[] = [];
+  const cellCounts = new Map<string, number>();
+
+  for (const g of groups) {
+    for (const cell of g.cells) {
+      const k = `${cell.row},${cell.col}`;
+      cellCounts.set(k, (cellCounts.get(k) || 0) + 1);
+    }
+  }
+
+  // Пересечение L/T-формы -> Бомба
+  let spawnedLabel: string | undefined;
+  const usedKeys = new Set<string>();
+  for (const [k, count] of cellCounts.entries()) {
+    if (count >= 2) {
+      const [r, c] = k.split(',').map(Number);
+      const baseTile = board[r][c];
+      if (baseTile) {
+        spawns.push({ pos: { row: r, col: c }, kind: baseTile.kind, special: 'bomb' });
+        usedKeys.add(k);
+        spawnedLabel = '✦ Бомба создана!';
+      }
+    }
+  }
+
+  for (const g of groups) {
+    if (g.cells.length >= 4) {
+      const anchor =
+        (lastMoved && g.cells.find((p) => p.row === lastMoved.row && p.col === lastMoved.col)) ||
+        g.cells[Math.floor(g.cells.length / 2)];
+      const anchorKey = `${anchor.row},${anchor.col}`;
+      if (usedKeys.has(anchorKey)) continue;
+
+      const baseTile = board[anchor.row][anchor.col];
+      if (baseTile) {
+        const special: SpecialType =
+          g.cells.length >= 5 ? 'rainbow' : g.orientation === 'h' ? 'row' : 'col';
+        spawns.push({ pos: anchor, kind: baseTile.kind, special });
+        usedKeys.add(anchorKey);
+        spawnedLabel = special === 'rainbow' ? '🌸 Радужный цветок!' : '↔ Линейный бонус!';
+      }
+    }
+  }
+
+  const res = clearCellsAndRefill(board, toClear, spawns);
+  return { ...res, spawnedLabel };
+}
+
 export function hasValidMoves(board: Board): boolean {
   const rows = board.length;
   const cols = board[0].length;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (c + 1 < cols && findMatches(swapTiles(board, { row: r, col: c }, { row: r, col: c + 1 })).length > 0) {
-        return true;
+      if (c + 1 < cols) {
+        const p1 = { row: r, col: c };
+        const p2 = { row: r, col: c + 1 };
+        if (getDirectCombo(board, p1, p2) || findMatches(swapTiles(board, p1, p2)).length > 0) {
+          return true;
+        }
       }
-      if (r + 1 < rows && findMatches(swapTiles(board, { row: r, col: c }, { row: r + 1, col: c })).length > 0) {
-        return true;
+      if (r + 1 < rows) {
+        const p1 = { row: r, col: c };
+        const p2 = { row: r + 1, col: c };
+        if (getDirectCombo(board, p1, p2) || findMatches(swapTiles(board, p1, p2)).length > 0) {
+          return true;
+        }
       }
     }
   }
