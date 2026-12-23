@@ -14,9 +14,19 @@ import { TileIcon } from './TileIcon';
 const GRID_SIZE = 6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+interface FloatingPopup {
+  id: number;
+  text: string;
+}
+
 export const Board: React.FC = () => {
   const [board, setBoard] = useState<BoardType>(() => createBoard(GRID_SIZE, GRID_SIZE));
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
+  const [displayScore, setDisplayScore] = useState<number>(() =>
+    Number(localStorage.getItem('mom_score') || 0)
+  );
+  const [scoreBump, setScoreBump] = useState(false);
+  const [popups, setPopups] = useState<FloatingPopup[]>([]);
   const [isDark, setIsDark] = useState<boolean>(() => localStorage.getItem('mom_theme') === 'dark');
   const [soundOn, setSoundOn] = useState<boolean>(() => localStorage.getItem('mom_sound') !== 'off');
   const [musicOn, setMusicOn] = useState<boolean>(() => localStorage.getItem('mom_music') !== 'off');
@@ -25,10 +35,48 @@ export const Board: React.FC = () => {
   const [notice, setNotice] = useState<string>('');
 
   const pointerStart = useRef<{ pos: Pos; x: number; y: number } | null>(null);
+  const popupId = useRef(1);
 
   useEffect(() => {
     return () => music.stop();
   }, []);
+
+  // Плавное перелистывание цифр счетчика очков
+  useEffect(() => {
+    if (displayScore === score) return;
+    const startVal = displayScore;
+    const diff = score - startVal;
+    const duration = 360;
+    const startTime = performance.now();
+    let frameId = 0;
+
+    setScoreBump(true);
+    const bumpTimer = window.setTimeout(() => setScoreBump(false), 260);
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayScore(Math.round(startVal + diff * eased));
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.clearTimeout(bumpTimer);
+    };
+  }, [score]);
+
+  const spawnPopup = (points: number, comboStep: number) => {
+    const id = popupId.current++;
+    const text = comboStep > 0 ? `+${points} ×${comboStep + 1}` : `+${points}`;
+    setPopups((prev) => [...prev, { id, text }]);
+    window.setTimeout(() => {
+      setPopups((prev) => prev.filter((p) => p.id !== id));
+    }, 950);
+  };
 
   const ensureMusicStarted = () => {
     if (musicOn && !music.isRunning()) {
@@ -79,25 +127,26 @@ export const Board: React.FC = () => {
       return;
     }
 
-    let gained = 0;
+    let runningScore = score;
     let comboStep = 0;
     let movedPos: Pos | undefined = b;
 
     while (matches.length > 0) {
       sound.match(soundOn, comboStep);
       const { nextBoard, clearedCount } = resolveMatches(current, matches, movedPos);
-      gained += clearedCount * 10;
+      const stepPoints = clearedCount * 10 * (comboStep + 1);
+      runningScore += stepPoints;
+      setScore(runningScore);
+      localStorage.setItem('mom_score', String(runningScore));
+      spawnPopup(stepPoints, comboStep);
+
       comboStep += 1;
       current = nextBoard;
       movedPos = undefined;
       setBoard(current);
-      await sleep(280);
+      await sleep(300);
       matches = findMatches(current);
     }
-
-    const newScore = score + gained;
-    setScore(newScore);
-    localStorage.setItem('mom_score', String(newScore));
 
     if (!hasValidMoves(current)) {
       sound.shuffle(soundOn);
@@ -185,6 +234,14 @@ export const Board: React.FC = () => {
         WebkitUserSelect: 'none',
       }}
     >
+      <style>{`
+        @keyframes scoreFloatUp {
+          0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+          20% { opacity: 1; transform: translateY(0) scale(1); }
+          100% { opacity: 0; transform: translateY(-28px) scale(1.04); }
+        }
+      `}</style>
+
       <div
         style={{
           width: '100%',
@@ -195,7 +252,41 @@ export const Board: React.FC = () => {
           marginBottom: '16px',
         }}
       >
-        <div style={{ fontSize: '22px', fontWeight: 600 }}>Очки: {score}</div>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+          <div
+            style={{
+              fontSize: '22px',
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+              transform: scoreBump ? 'scale(1.08)' : 'scale(1)',
+              transition: 'transform 0.22s ease-out',
+              transformOrigin: 'left center',
+            }}
+          >
+            Очки: {displayScore}
+          </div>
+
+          {popups.map((p) => (
+            <span
+              key={p.id}
+              style={{
+                position: 'absolute',
+                left: '100%',
+                top: '-4px',
+                marginLeft: '8px',
+                fontSize: '18px',
+                fontWeight: 700,
+                color: theme.accent,
+                whiteSpace: 'nowrap',
+                pointerEvents: 'none',
+                animation: 'scoreFloatUp 0.9s ease-out forwards',
+              }}
+            >
+              {p.text}
+            </span>
+          ))}
+        </div>
+
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             onClick={toggleMusic}
