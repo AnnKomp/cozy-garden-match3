@@ -3,12 +3,26 @@ import type { SpecialType } from './types';
 let ctx: AudioContext | null = null;
 let sfxVolume = 1;
 let musicVolume = 1;
+let hapticsOn = true;
 
 export type BonusSoundKind = 'line' | 'bomb' | 'rainbow' | 'wonder';
 
 export function setVolumes(sfx: number, musicVol: number) {
   sfxVolume = Math.max(0, Math.min(1, sfx));
   musicVolume = Math.max(0, Math.min(1, musicVol));
+}
+
+export function setHaptics(on: boolean) {
+  hapticsOn = on;
+}
+
+function buzz(pattern: number | number[]) {
+  if (!hapticsOn || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    /* ignore */
+  }
 }
 
 function getContext(): AudioContext | null {
@@ -131,7 +145,9 @@ export const sound = {
     });
   },
   spawn(enabled: boolean, special: SpecialType) {
-    if (!enabled || special === 'none') return;
+    if (special === 'none') return;
+    buzz(special === 'rainbow' ? [12, 40, 12] : 10);
+    if (!enabled) return;
     if (special === 'row' || special === 'col') {
       [0, 3, 5].forEach((idx, i) => {
         playTone(PENTATONIC[idx], 0.22, 0.08, 'triangle', i * 0.05);
@@ -148,6 +164,10 @@ export const sound = {
     }
   },
   activate(enabled: boolean, kind: BonusSoundKind) {
+    if (kind === 'line') buzz(15);
+    else if (kind === 'bomb') buzz(40);
+    else if (kind === 'rainbow') buzz([15, 40, 15]);
+    else buzz([20, 40, 20, 40, 30]);
     if (!enabled) return;
     if (kind === 'line') {
       [7, 5, 4, 3, 2, 0].forEach((idx, i) => {
@@ -172,6 +192,7 @@ export const sound = {
     }
   },
   win(enabled: boolean) {
+    buzz([20, 60, 20]);
     if (!enabled) return;
     [0, 2, 3, 5, 7].forEach((idx, i) => {
       playTone(PENTATONIC[idx], 0.45, 0.12, 'sine', i * 0.09);
