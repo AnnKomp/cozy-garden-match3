@@ -62,6 +62,18 @@ function toSoundKind(special: SpecialType): BonusSoundKind | null {
   return null;
 }
 
+function shuffleClean(board: Board): Board {
+  let noMatchOnly: Board | null = null;
+  for (let i = 0; i < 60; i++) {
+    const next = shuffleNormalTiles(board);
+    if (findMatches(next).length === 0) {
+      if (hasValidMoves(next)) return next;
+      if (!noMatchOnly) noMatchOnly = next;
+    }
+  }
+  return noMatchOnly ?? shuffleNormalTiles(board);
+}
+
 export interface FloatingPopup {
   id: number;
   text: string;
@@ -259,12 +271,7 @@ export function useGame(o: Options) {
       setMovesLeft((m) => m + 3);
       showNotice('⏳ +3 хода', 1200);
     } else if (item === 'shuffle') {
-      let next = board;
-      for (let i = 0; i < 12; i++) {
-        next = shuffleNormalTiles(next);
-        if (findMatches(next).length === 0 && hasValidMoves(next)) break;
-      }
-      setBoard(next);
+      setBoard(shuffleClean(board));
       showNotice('🔀 Поле перемешано', 1200);
     } else {
       const candidates: Pos[] = [];
@@ -436,7 +443,7 @@ export function useGame(o: Options) {
       sound.shuffle(soundOn);
       setNotice('Перемешиваем сад...');
       await sleep(650);
-      setBoard(shuffleNormalTiles(current));
+      setBoard(shuffleClean(current));
       setNotice('');
     }
 
