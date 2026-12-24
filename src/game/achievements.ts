@@ -105,7 +105,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'yard', name: 'Старый двор', desc: 'Закончите первую локацию', group: 'garden', glyph: 'house', goal: 6, value: (_s, l) => l },
   { id: 'pond', name: 'Тихий пруд', desc: 'Закончите вторую локацию', group: 'garden', glyph: 'pond', goal: 12, value: (_s, l) => l, reward: 'shuffle' },
   { id: 'greenhouse', name: 'Оранжерея', desc: 'Закончите третью локацию', group: 'garden', glyph: 'glass', goal: 18, value: (_s, l) => l },
-  { id: 'terrace', name: 'Терраса на закате', desc: 'Закончите чётвёртую локацию', group: 'garden', glyph: 'sunset', goal: 24, value: (_s, l) => l },
+  { id: 'terrace', name: 'Терраса на закате', desc: 'Закончите четвёртую локацию', group: 'garden', glyph: 'sunset', goal: 24, value: (_s, l) => l },
   { id: 'mistress', name: 'Хозяйка сада', desc: 'Пройдите 30 уровней', group: 'garden', glyph: 'bigflower', goal: 30, value: (_s, l) => l, reward: 'rainbow' },
 
   { id: 'stripe', name: 'Полосатая', desc: 'Создайте линейный бонус', group: 'bonus', glyph: 'stripe', goal: 1, value: (s) => s.lines },
