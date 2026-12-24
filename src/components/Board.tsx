@@ -38,13 +38,16 @@ import {
   todayKey,
 } from '../game/rewards';
 import { clearSave, loadSave, saveGame } from '../game/save';
-import { music, sound } from '../game/sound';
+import { isNewPlayer, loadSettings, markTutorialSeen, saveSettings, Settings } from '../game/settings';
+import { music, setVolumes, sound } from '../game/sound';
 import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
 import { AchievementsScreen } from './AchievementsScreen';
 import { DailyReward } from './DailyReward';
 import { GardenScreen } from './GardenScreen';
 import { ResultScreen } from './ResultScreen';
+import { SettingsScreen } from './SettingsScreen';
 import { TileIcon } from './TileIcon';
+import { Tutorial } from './Tutorial';
 
 const GRID_SIZE = 6;
 const HINT_DELAY_MS = 9000;
@@ -63,6 +66,15 @@ const KIND_EMOJI: Record<TileKind, string> = {
 interface FloatingPopup {
   id: number;
   text: string;
+}
+
+interface UndoSnap {
+  board: BoardType;
+  ice: IceGrid;
+  movesLeft: number;
+  progress: GoalProgress;
+  score: number;
+  stats: Stats;
 }
 
 function getGoalCurrent(goal: LevelGoal, progress: GoalProgress): number {
@@ -134,10 +146,15 @@ export const Board: React.FC = () => {
   const [movesLeft, setMovesLeft] = useState<number>(initial.movesLeft);
   const [progress, setProgress] = useState<GoalProgress>(initial.progress);
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
+  const [undo, setUndo] = useState<UndoSnap | null>(null);
+
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const [showSettings, setShowSettings] = useState(false);
+  const [showTutorial, setShowTutorial] = useState<boolean>(() => isNewPlayer());
 
   const [inv, setInv] = useState<Inventory>(() => loadInventory());
   const [daily, setDaily] = useState<DailyState>(() => loadDaily());
-  const [showDaily, setShowDaily] = useState<boolean>(() => canClaimToday(loadDaily()));
+  const [showDaily, setShowDaily] = useState<boolean>(() => !isNewPlayer() && canClaimToday(loadDaily()));
   const [lastReward, setLastReward] = useState<Partial<Inventory> | null>(null);
   const [gardenMode, setGardenMode] = useState<'reward' | 'browse' | null>(null);
   const claimable = canClaimToday(daily);
@@ -172,6 +189,11 @@ export const Board: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    saveSettings(settings);
+    setVolumes(settings.sfxVol, settings.musicVol);
+  }, [settings]);
+
+  useEffect(() => {
     if (isBusy) return;
     if (status === 'playing') {
       saveGame({ level: levelNum, board, ice, movesLeft, progress });
@@ -182,10 +204,20 @@ export const Board: React.FC = () => {
 
   useEffect(() => {
     setHint(null);
-    if (status !== 'playing' || isBusy || selected || showDaily || gardenMode || showAch) return;
+    if (!settings.hints) return;
+    if (status !== 'playing' || isBusy || selected) return;
+    if (showDaily || gardenMode || showAch || showSettings || showTutorial) return;
     const timer = window.setTimeout(() => setHint(findHint(board)), HINT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [board, status, isBusy, selected, showDaily, gardenMode, showAch]);
+  }, [board, status, isBusy, selected, showDaily, gardenMode, showAch, showSettings, showTutorial, settings.hints]);
+
+  const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
+
+  const closeTutorial = () => {
+    markTutorialSeen();
+    setShowTutorial(false);
+    if (canClaimToday(daily)) setShowDaily(true);
+  };
 
   const loadLevel = (num: number) => {
     const cfg = getLevel(num);
@@ -197,6 +229,7 @@ export const Board: React.FC = () => {
     setMovesLeft(cfg.moves);
     setProgress(createEmptyProgress());
     setStatus('playing');
+    setUndo(null);
     setSelected(null);
     setClearingKeys(new Set());
     setNotice('');
@@ -320,6 +353,42 @@ export const Board: React.FC = () => {
     commitStats({ ...statsRef.current, gifts: statsRef.current.gifts + 1 }, levelNum - 1);
   };
 
+  const undoMove = () => {
+    if (!undo || isBusy || status !== 'playing') return;
+    setBoard(undo.board);
+    setIce(undo.ice);
+    setMovesLeft(undo.movesLeft);
+    setProgress(undo.progress);
+    setScore(undo.score);
+    setDisplayScore(undo.score);
+    localStorage.setItem('mom_score', String(undo.score));
+
+    const cur = statsRef.current;
+    const s = undo.stats;
+    commitStats(
+      {
+        ...cur,
+        flowers: s.flowers,
+        ice: s.ice,
+        dropped: s.dropped,
+        lines: s.lines,
+        bombs: s.bombs,
+        rainbows: s.rainbows,
+        combos: s.combos,
+        wonders: s.wonders,
+        maxCascade: s.maxCascade,
+        calmWins: s.calmWins,
+        darkWins: s.darkWins,
+      },
+      levelNum - 1
+    );
+
+    setUndo(null);
+    setSelected(null);
+    sound.select(soundOn);
+    showNotice('↩️ Ход возвращён', 1200);
+  };
+
   const useBooster = (item: RewardItem) => {
     if (isBusy || status !== 'playing' || inv[item] <= 0) return;
 
@@ -350,6 +419,7 @@ export const Board: React.FC = () => {
       showNotice('🌈 Радужный цветок на поле', 1400);
     }
 
+    setUndo(null);
     sound.bonus(soundOn);
     const nextInv = { ...inv, [item]: inv[item] - 1 };
     setInv(nextInv);
@@ -386,6 +456,15 @@ export const Board: React.FC = () => {
       setIsBusy(false);
       return;
     }
+
+    setUndo({
+      board,
+      ice,
+      movesLeft,
+      progress,
+      score,
+      stats: statsRef.current,
+    });
 
     const nextMoves = movesLeft - 1;
     setMovesLeft(nextMoves);
@@ -479,6 +558,7 @@ export const Board: React.FC = () => {
     if (won) {
       sound.win(soundOn);
       await sleep(350);
+      setUndo(null);
       setStatus('won');
       setIsBusy(false);
       return;
@@ -486,6 +566,7 @@ export const Board: React.FC = () => {
 
     if (nextMoves <= 0) {
       await sleep(350);
+      setUndo(null);
       setStatus('lost');
       setIsBusy(false);
       return;
@@ -567,6 +648,8 @@ export const Board: React.FC = () => {
   };
 
   const boosterActive = !isBusy && status === 'playing';
+  const canUndo = !!undo && boosterActive;
+  const zoomStyle: React.CSSProperties = settings.textScale !== 1 ? { zoom: settings.textScale } : {};
   const popupColors = {
     text: theme.text,
     muted: theme.muted,
@@ -575,9 +658,26 @@ export const Board: React.FC = () => {
     card: theme.card,
     panel: theme.panel,
   };
+  const boosterButtonBase: React.CSSProperties = {
+    flex: 1,
+    position: 'relative',
+    padding: '10px 4px',
+    borderRadius: '16px',
+    border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(62,56,50,0.08)',
+    backgroundColor: theme.card,
+    color: theme.text,
+    fontSize: '13px',
+    fontWeight: 600,
+    boxShadow: isDark ? '0 2px 6px rgba(0,0,0,0.28)' : '0 2px 6px rgba(62,56,50,0.08)',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '2px',
+  };
 
   return (
     <div
+      className={settings.calm ? 'calm' : undefined}
       style={{
         minHeight: '100dvh',
         background: theme.bg,
@@ -615,6 +715,11 @@ export const Board: React.FC = () => {
         @media (prefers-reduced-motion: reduce) {
           .hint-cell { animation: none !important; }
         }
+        .calm *, .calm *::before, .calm *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+        .calm .rs-star { opacity: 1 !important; }
       `}</style>
 
       {/* Верхняя панель */}
@@ -626,6 +731,7 @@ export const Board: React.FC = () => {
           justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: '10px',
+          ...zoomStyle,
         }}
       >
         <div>
@@ -718,6 +824,7 @@ export const Board: React.FC = () => {
           gap: '10px',
           boxShadow: isDark ? '0 4px 14px rgba(0,0,0,0.3)' : '0 4px 14px rgba(62,56,50,0.08)',
           border: isDark ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(62,56,50,0.06)',
+          ...zoomStyle,
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -913,10 +1020,24 @@ export const Board: React.FC = () => {
           width: '100%',
           maxWidth: '460px',
           display: 'flex',
-          gap: '8px',
+          gap: '7px',
           marginTop: '12px',
+          ...zoomStyle,
         }}
       >
+        <button
+          onClick={undoMove}
+          disabled={!canUndo}
+          aria-label="Вернуть ход"
+          style={{
+            ...boosterButtonBase,
+            cursor: canUndo ? 'pointer' : 'default',
+            opacity: canUndo ? 1 : 0.45,
+          }}
+        >
+          <span style={{ fontSize: '22px', lineHeight: 1 }}>↩️</span>
+          <span>Вернуть</span>
+        </button>
         {BOOSTERS.map((item) => {
           const count = inv[item];
           const enabled = boosterActive && count > 0;
@@ -926,22 +1047,9 @@ export const Board: React.FC = () => {
               onClick={() => useBooster(item)}
               disabled={!enabled}
               style={{
-                flex: 1,
-                position: 'relative',
-                padding: '10px 6px',
-                borderRadius: '16px',
-                border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(62,56,50,0.08)',
-                backgroundColor: theme.card,
-                color: theme.text,
-                fontSize: '13px',
-                fontWeight: 600,
+                ...boosterButtonBase,
                 cursor: enabled ? 'pointer' : 'default',
                 opacity: enabled ? 1 : 0.45,
-                boxShadow: isDark ? '0 2px 6px rgba(0,0,0,0.28)' : '0 2px 6px rgba(62,56,50,0.08)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '2px',
               }}
             >
               <span style={{ fontSize: '22px', lineHeight: 1 }}>{ITEM_INFO[item].icon}</span>
@@ -976,10 +1084,14 @@ export const Board: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '10px',
+          gap: '8px',
+          ...zoomStyle,
         }}
       >
         <div style={{ flex: 1, fontSize: '16px', fontWeight: 600, color: theme.accent }}>{notice}</div>
+        <button onClick={() => setShowSettings(true)} style={buttonStyle} aria-label="Настройки">
+          ⚙️
+        </button>
         <button
           onClick={() => setShowAch(true)}
           style={{ ...buttonStyle, fontSize: '14px', whiteSpace: 'nowrap' }}
@@ -1021,6 +1133,22 @@ export const Board: React.FC = () => {
           onClose={() => setShowAch(false)}
         />
       )}
+
+      {showSettings && (
+        <SettingsScreen
+          isDark={isDark}
+          colors={popupColors}
+          settings={settings}
+          onChange={updateSettings}
+          onTutorial={() => {
+            setShowSettings(false);
+            setShowTutorial(true);
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showTutorial && <Tutorial isDark={isDark} colors={popupColors} onClose={closeTutorial} />}
     </div>
   );
 };

@@ -1,4 +1,11 @@
 let ctx: AudioContext | null = null;
+let sfxVolume = 1;
+let musicVolume = 1;
+
+export function setVolumes(sfx: number, musicVol: number) {
+  sfxVolume = Math.max(0, Math.min(1, sfx));
+  musicVolume = Math.max(0, Math.min(1, musicVol));
+}
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -21,10 +28,15 @@ function playTone(
   volume = 0.12,
   type: OscillatorType = 'sine',
   delay = 0,
-  attack = 0.015
+  attack = 0.015,
+  bus: 'sfx' | 'music' = 'sfx'
 ) {
   const audio = getContext();
   if (!audio) return;
+
+  const scale = bus === 'music' ? musicVolume : sfxVolume;
+  if (scale <= 0.001) return;
+  const peak = volume * scale;
 
   const now = audio.currentTime + delay;
   const osc = audio.createOscillator();
@@ -34,7 +46,7 @@ function playTone(
   osc.frequency.setValueAtTime(freq, now);
 
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + attack);
+  gain.gain.exponentialRampToValueAtTime(peak, now + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(gain);
@@ -62,11 +74,11 @@ function playMusicStep() {
   if (typeof document !== 'undefined' && document.hidden) return;
   const chord = CHORDS[stepIndex % CHORDS.length];
   chord.forEach((freq, i) => {
-    playTone(freq, 3.2, 0.022, 'sine', i * 0.12, 0.6);
+    playTone(freq, 3.2, 0.022, 'sine', i * 0.12, 0.6, 'music');
   });
 
   const melodyFreq = MELODY_NOTES[stepIndex % MELODY_NOTES.length];
-  playTone(melodyFreq, 1.8, 0.02, 'triangle', 1.1, 0.08);
+  playTone(melodyFreq, 1.8, 0.02, 'triangle', 1.1, 0.08, 'music');
   stepIndex += 1;
 }
 
