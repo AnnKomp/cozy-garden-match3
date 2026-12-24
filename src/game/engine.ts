@@ -12,6 +12,8 @@ import {
 
 export const KINDS: TileKind[] = ['flower', 'berry', 'leaf', 'sun', 'drop', 'gem'];
 
+export type ComboType = 'wonder' | 'rainbow' | 'cross' | 'mega' | 'bigCross';
+
 let nextId = 1;
 const makeTile = (kind?: TileKind, special: SpecialType = 'none', isDropItem = false): Tile => ({
   id: `t_${nextId++}`,
@@ -124,7 +126,7 @@ export function getDirectCombo(
   board: Board,
   a: Pos,
   b: Pos
-): { cells: Set<string>; label: string } | null {
+): { cells: Set<string>; label: string; type: ComboType } | null {
   const ta = board[a.row][a.col];
   const tb = board[b.row][b.col];
   if (!ta || !tb || ta.isDropItem || tb.isDropItem) return null;
@@ -140,7 +142,7 @@ export function getDirectCombo(
 
   if (ta.special === 'rainbow' && tb.special === 'rainbow') {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) add(r, c);
-    return { cells, label: '✨ Садовое чудо! Все поле!' };
+    return { cells, label: '✨ Садовое чудо! Все поле!', type: 'wonder' };
   }
 
   if (ta.special === 'rainbow' || tb.special === 'rainbow') {
@@ -152,7 +154,7 @@ export function getDirectCombo(
         if (board[r][c]?.kind === targetKind && !board[r][c]?.isDropItem) add(r, c);
       }
     }
-    return { cells: expandSpecials(board, cells), label: '🌸 Радужный цветок!' };
+    return { cells: expandSpecials(board, cells), label: '🌸 Радужный цветок!', type: 'rainbow' };
   }
 
   if (ta.special !== 'none' && tb.special !== 'none') {
@@ -162,14 +164,14 @@ export function getDirectCombo(
     if (isLineA && isLineB) {
       for (let c = 0; c < cols; c++) add(b.row, c);
       for (let r = 0; r < rows; r++) add(r, b.col);
-      return { cells: expandSpecials(board, cells), label: '↔↕ Крест-удар!' };
+      return { cells: expandSpecials(board, cells), label: '↔↕ Крест-удар!', type: 'cross' };
     }
 
     if (ta.special === 'bomb' && tb.special === 'bomb') {
       for (let r = b.row - 2; r <= b.row + 2; r++) {
         for (let c = b.col - 2; c <= b.col + 2; c++) add(r, c);
       }
-      return { cells: expandSpecials(board, cells), label: '✦ Мега-взрыв 5×5!' };
+      return { cells: expandSpecials(board, cells), label: '✦ Мега-взрыв 5×5!', type: 'mega' };
     }
 
     for (let dr = -1; dr <= 1; dr++) {
@@ -178,7 +180,7 @@ export function getDirectCombo(
     for (let dc = -1; dc <= 1; dc++) {
       for (let r = 0; r < rows; r++) add(r, b.col + dc);
     }
-    return { cells: expandSpecials(board, cells), label: '✦ Большой крест!' };
+    return { cells: expandSpecials(board, cells), label: '✦ Большой крест!', type: 'bigCross' };
   }
 
   return null;
@@ -324,9 +326,16 @@ export function resolveMatches(
   ice: IceGrid,
   groups: MatchGroup[],
   lastMoved?: Pos
-): { nextBoard: Board; nextIce: IceGrid; delta: StepDelta; spawnedLabel?: string } {
+): {
+  nextBoard: Board;
+  nextIce: IceGrid;
+  delta: StepDelta;
+  spawnedLabel?: string;
+  spawned: SpecialType[];
+} {
   const toClear = getClearingCells(board, groups);
   const spawns: { pos: Pos; kind: TileKind; special: SpecialType }[] = [];
+  const spawned: SpecialType[] = [];
   const cellCounts = new Map<string, number>();
 
   for (const g of groups) {
@@ -344,6 +353,7 @@ export function resolveMatches(
       const baseTile = board[r][c];
       if (baseTile && !baseTile.isDropItem) {
         spawns.push({ pos: { row: r, col: c }, kind: baseTile.kind, special: 'bomb' });
+        spawned.push('bomb');
         usedKeys.add(k);
         spawnedLabel = '✦ Бомба создана!';
       }
@@ -363,6 +373,7 @@ export function resolveMatches(
         const special: SpecialType =
           g.cells.length >= 5 ? 'rainbow' : g.orientation === 'h' ? 'row' : 'col';
         spawns.push({ pos: anchor, kind: baseTile.kind, special });
+        spawned.push(special);
         usedKeys.add(anchorKey);
         spawnedLabel = special === 'rainbow' ? '🌸 Радужный цветок!' : '↔ Линейный бонус!';
       }
@@ -370,7 +381,7 @@ export function resolveMatches(
   }
 
   const res = clearCellsAndRefill(board, ice, toClear, spawns);
-  return { ...res, spawnedLabel };
+  return { ...res, spawnedLabel, spawned };
 }
 
 export function shuffleNormalTiles(board: Board): Board {
@@ -397,7 +408,7 @@ export function shuffleNormalTiles(board: Board): Board {
     copy[p.row][p.col] = tiles[idx];
   });
 
-  return hasValidMoves(copy) ? copy : copy;
+  return copy;
 }
 
 export function hasValidMoves(board: Board): boolean {

@@ -1,0 +1,142 @@
+import React from 'react';
+import { Board as BoardType, IceGrid, Pos } from '../game/types';
+import { Theme } from './theme';
+import { TileIcon } from './TileIcon';
+
+interface Props {
+  board: BoardType;
+  ice: IceGrid;
+  selected: Pos | null;
+  clearingKeys: Set<string>;
+  hint: [Pos, Pos] | null;
+  theme: Theme;
+  isDark: boolean;
+  size: number;
+  onPointerDown: (pos: Pos, e: React.PointerEvent) => void;
+  onPointerUp: (pos: Pos, e: React.PointerEvent) => void;
+  children?: React.ReactNode;
+}
+
+export const GameGrid: React.FC<Props> = ({
+  board,
+  ice,
+  selected,
+  clearingKeys,
+  hint,
+  theme,
+  isDark,
+  size,
+  onPointerDown,
+  onPointerUp,
+  children,
+}) => (
+  <div
+    style={{
+      position: 'relative',
+      width: '100%',
+      maxWidth: '460px',
+      aspectRatio: '1 / 1',
+      backgroundColor: theme.panel,
+      borderRadius: '24px',
+      padding: '12px',
+      display: 'grid',
+      gridTemplateColumns: `repeat(${size}, 1fr)`,
+      gap: '9px',
+      touchAction: 'none',
+      overscrollBehavior: 'none',
+      boxShadow: isDark
+        ? 'inset 0 2px 10px rgba(0,0,0,0.45), 0 8px 24px rgba(0,0,0,0.35)'
+        : 'inset 0 2px 8px rgba(62,56,50,0.12), 0 10px 24px rgba(62,56,50,0.1)',
+      border: isDark ? '1px solid rgba(255,255,255,0.05)' : '1px solid rgba(255,255,255,0.6)',
+    }}
+  >
+    {board.map((row, r) =>
+      row.map((tile, c) => {
+        const isSelected = selected?.row === r && selected?.col === c;
+        const isClearing = clearingKeys.has(`${r},${c}`);
+        const isHint = !!hint && hint.some((h) => h.row === r && h.col === c) && !isClearing && !isSelected;
+        const isBonus = tile && tile.special !== 'none';
+        const iceLevel = ice[r]?.[c] || 0;
+
+        return (
+          <div
+            key={tile?.id ?? `${r}-${c}`}
+            className={isHint ? 'hint-cell' : undefined}
+            onPointerDown={(e) => onPointerDown({ row: r, col: c }, e)}
+            onPointerUp={(e) => onPointerUp({ row: r, col: c }, e)}
+            style={{
+              position: 'relative',
+              backgroundColor:
+                iceLevel === 2
+                  ? isDark
+                    ? '#3E5363'
+                    : '#CFE4F2'
+                  : iceLevel === 1
+                    ? isDark
+                      ? '#374652'
+                      : '#E1EFF7'
+                    : isBonus
+                      ? isDark
+                        ? '#433C31'
+                        : '#FFF8EA'
+                      : theme.cell,
+              borderRadius: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: isSelected
+                ? `3px solid ${theme.accent}`
+                : isClearing
+                  ? `2px solid ${theme.accent}`
+                  : isHint
+                    ? `2px solid ${theme.accent}`
+                    : iceLevel > 0
+                      ? `2px solid ${isDark ? '#8AB8D6' : '#85B4D1'}`
+                      : isBonus
+                        ? `2px solid ${theme.accent}99`
+                        : isDark
+                          ? '1px solid rgba(255,255,255,0.06)'
+                          : '1px solid rgba(255,255,255,0.85)',
+              boxShadow: isSelected
+                ? `0 0 0 2px ${theme.accent}33`
+                : isClearing
+                  ? `0 0 14px ${theme.accent}66`
+                  : isHint
+                    ? `0 0 0 3px ${theme.accent}55, 0 0 16px ${theme.accent}55`
+                    : isDark
+                      ? '0 3px 6px rgba(0,0,0,0.32)'
+                      : '0 3px 6px rgba(62,56,50,0.09)',
+              transition: 'transform 0.18s ease, border-color 0.18s ease, background-color 0.25s ease',
+              transform: isSelected ? 'scale(0.93)' : 'scale(1)',
+              animation: isClearing
+                ? 'tileVanish 0.26s ease-in forwards'
+                : isHint
+                  ? 'hintPulse 2.2s ease-in-out infinite'
+                  : 'tileDropIn 0.24s ease-out',
+              cursor: 'pointer',
+            }}
+          >
+            {tile && (
+              <TileIcon kind={tile.kind} special={tile.special} isDark={isDark} isDropItem={tile.isDropItem} />
+            )}
+            {iceLevel === 2 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '3px',
+                  right: '5px',
+                  fontSize: '11px',
+                  opacity: 0.85,
+                  pointerEvents: 'none',
+                }}
+              >
+                ❄️
+              </span>
+            )}
+          </div>
+        );
+      })
+    )}
+    {children}
+  </div>
+);

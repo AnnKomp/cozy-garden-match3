@@ -5,6 +5,7 @@ import {
   getDirectCombo,
   hasValidMoves,
   isAdjacent,
+  resolveMatches,
   swapTiles,
 } from './engine';
 import { getLevel } from './levels';
@@ -25,6 +26,10 @@ function makeBoard(rows: string[]): Board {
       (ch, c): Tile => ({ id: `${r}-${c}`, kind: KINDS_BY_LETTER[ch], special: 'none' })
     )
   );
+}
+
+function emptyIce(rows: number, cols: number): number[][] {
+  return Array.from({ length: rows }, () => Array(cols).fill(0));
 }
 
 describe('findMatches', () => {
@@ -84,6 +89,51 @@ describe('getDirectCombo', () => {
     const combo = getDirectCombo(b, { row: 0, col: 0 }, { row: 0, col: 1 });
     expect(combo).not.toBeNull();
     expect(combo?.cells.size).toBe(36);
+    expect(combo?.type).toBe('wonder');
+  });
+
+  it('labels a rainbow with a plain tile as rainbow, not as a combo', () => {
+    const b = makeBoard(['FB', 'LS']);
+    const t1 = b[0][0];
+    if (t1) t1.special = 'rainbow';
+    const combo = getDirectCombo(b, { row: 0, col: 0 }, { row: 0, col: 1 });
+    expect(combo?.type).toBe('rainbow');
+  });
+
+  it('labels two line bonuses as a cross', () => {
+    const b = makeBoard(['FBL', 'BLS', 'LSG']);
+    const t1 = b[1][0];
+    const t2 = b[1][1];
+    if (t1) t1.special = 'row';
+    if (t2) t2.special = 'col';
+    const combo = getDirectCombo(b, { row: 1, col: 0 }, { row: 1, col: 1 });
+    expect(combo?.type).toBe('cross');
+  });
+});
+
+describe('resolveMatches', () => {
+  it('reports a line bonus for four in a row', () => {
+    const b = makeBoard(['FFFFB', 'BLSGL', 'LSGBS']);
+    const res = resolveMatches(b, emptyIce(3, 5), findMatches(b));
+    expect(res.spawned).toEqual(['row']);
+  });
+
+  it('reports a rainbow flower for five in a row', () => {
+    const b = makeBoard(['FFFFFB', 'BLSGLB', 'LSGBSL']);
+    const res = resolveMatches(b, emptyIce(3, 6), findMatches(b));
+    expect(res.spawned).toEqual(['rainbow']);
+  });
+
+  it('reports a bomb for an L-shaped match', () => {
+    const b = makeBoard(['FFFL', 'FBSG', 'FSGB', 'LGBS']);
+    const res = resolveMatches(b, emptyIce(4, 4), findMatches(b));
+    expect(res.spawned).toEqual(['bomb']);
+  });
+
+  it('reports nothing for a plain three', () => {
+    const b = makeBoard(['FFFB', 'BLSG', 'LSGB']);
+    const res = resolveMatches(b, emptyIce(3, 4), findMatches(b));
+    expect(res.spawned).toEqual([]);
   });
 });
 
@@ -98,12 +148,7 @@ describe('clearCellsAndRefill', () => {
     const b = makeBoard(['FBL', 'BLS', 'LSG']);
     const basket = b[1][0];
     if (basket) basket.isDropItem = true;
-    const ice = [
-      [0, 0, 0],
-      [0, 0, 0],
-      [0, 0, 0],
-    ];
-    const res = clearCellsAndRefill(b, ice, new Set(['2,0']));
+    const res = clearCellsAndRefill(b, emptyIce(3, 3), new Set(['2,0']));
     expect(res.delta.clearedCount).toBe(1);
     expect(res.delta.dropped).toBe(1);
     expect(res.nextBoard.every((row) => row.every((t) => t !== null))).toBe(true);
