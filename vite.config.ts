@@ -9,6 +9,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
+      pwaAssets: {
+        preset: 'minimal-2023',
+        image: 'public/icon.svg',
+        overrideManifestIcons: true,
+      },
       manifest: {
         name: 'Уютный сад',
         short_name: 'Сад',
@@ -16,14 +21,6 @@ export default defineConfig({
         display: 'standalone',
         background_color: '#F4EFE6',
         theme_color: '#F4EFE6',
-        icons: [
-          {
-            src: 'icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
-        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],

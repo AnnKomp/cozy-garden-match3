@@ -37,6 +37,7 @@ import {
   saveInventory,
   todayKey,
 } from '../game/rewards';
+import { clearSave, loadSave, saveGame } from '../game/save';
 import { music, sound } from '../game/sound';
 import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
 import { AchievementsScreen } from './AchievementsScreen';
@@ -46,6 +47,7 @@ import { ResultScreen } from './ResultScreen';
 import { TileIcon } from './TileIcon';
 
 const GRID_SIZE = 6;
+const HINT_DELAY_MS = 9000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const BOOSTERS: RewardItem[] = ['moves', 'shuffle', 'rainbow'];
 
@@ -90,17 +92,47 @@ function mergeDelta(prev: GoalProgress, delta: StepDelta): GoalProgress {
   };
 }
 
+function findHint(board: BoardType): [Pos, Pos] | null {
+  const rows = board.length;
+  const cols = board[0].length;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a: Pos = { row: r, col: c };
+      const targets: Pos[] = [];
+      if (c + 1 < cols) targets.push({ row: r, col: c + 1 });
+      if (r + 1 < rows) targets.push({ row: r + 1, col: c });
+      for (const b of targets) {
+        if (getDirectCombo(board, a, b) || findMatches(swapTiles(board, a, b)).length > 0) {
+          return [a, b];
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export const Board: React.FC = () => {
   const [levelNum, setLevelNum] = useState<number>(() =>
     Math.max(1, Number(localStorage.getItem('mom_level') || 1))
   );
   const level = getLevel(levelNum);
 
-  const initial = useRef(createLevelState(level, GRID_SIZE, GRID_SIZE));
-  const [board, setBoard] = useState<BoardType>(initial.current.board);
-  const [ice, setIce] = useState<IceGrid>(initial.current.ice);
-  const [movesLeft, setMovesLeft] = useState<number>(level.moves);
-  const [progress, setProgress] = useState<GoalProgress>(() => createEmptyProgress());
+  const [initial] = useState(() => {
+    const saved = loadSave(levelNum, GRID_SIZE);
+    if (saved) return saved;
+    const fresh = createLevelState(level, GRID_SIZE, GRID_SIZE);
+    return {
+      level: levelNum,
+      board: fresh.board,
+      ice: fresh.ice,
+      movesLeft: level.moves,
+      progress: createEmptyProgress(),
+    };
+  });
+  const [board, setBoard] = useState<BoardType>(initial.board);
+  const [ice, setIce] = useState<IceGrid>(initial.ice);
+  const [movesLeft, setMovesLeft] = useState<number>(initial.movesLeft);
+  const [progress, setProgress] = useState<GoalProgress>(initial.progress);
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
 
   const [inv, setInv] = useState<Inventory>(() => loadInventory());
@@ -130,6 +162,7 @@ export const Board: React.FC = () => {
   const [selected, setSelected] = useState<Pos | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<string>('');
+  const [hint, setHint] = useState<[Pos, Pos] | null>(null);
 
   const pointerStart = useRef<{ pos: Pos; x: number; y: number } | null>(null);
   const popupId = useRef(1);
@@ -137,6 +170,22 @@ export const Board: React.FC = () => {
   useEffect(() => {
     return () => music.stop();
   }, []);
+
+  useEffect(() => {
+    if (isBusy) return;
+    if (status === 'playing') {
+      saveGame({ level: levelNum, board, ice, movesLeft, progress });
+    } else {
+      clearSave();
+    }
+  }, [board, ice, movesLeft, progress, status, isBusy, levelNum]);
+
+  useEffect(() => {
+    setHint(null);
+    if (status !== 'playing' || isBusy || selected || showDaily || gardenMode || showAch) return;
+    const timer = window.setTimeout(() => setHint(findHint(board)), HINT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [board, status, isBusy, selected, showDaily, gardenMode, showAch]);
 
   const loadLevel = (num: number) => {
     const cfg = getLevel(num);
@@ -559,6 +608,13 @@ export const Board: React.FC = () => {
           35% { opacity: 0.95; transform: scale(1.12); }
           100% { opacity: 0; transform: scale(0.32); }
         }
+        @keyframes hintPulse {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.06); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hint-cell { animation: none !important; }
+        }
       `}</style>
 
       {/* Верхняя панель */}
@@ -734,12 +790,15 @@ export const Board: React.FC = () => {
           row.map((tile, c) => {
             const isSelected = selected?.row === r && selected?.col === c;
             const isClearing = clearingKeys.has(`${r},${c}`);
+            const isHint =
+              !!hint && hint.some((h) => h.row === r && h.col === c) && !isClearing && !isSelected;
             const isBonus = tile && tile.special !== 'none';
             const iceLevel = ice[r]?.[c] || 0;
 
             return (
               <div
                 key={tile?.id ?? `${r}-${c}`}
+                className={isHint ? 'hint-cell' : undefined}
                 onPointerDown={(e) => handlePointerDown({ row: r, col: c }, e)}
                 onPointerUp={(e) => handlePointerUp({ row: r, col: c }, e)}
                 style={{
@@ -766,25 +825,31 @@ export const Board: React.FC = () => {
                     ? `3px solid ${theme.accent}`
                     : isClearing
                       ? `2px solid ${theme.accent}`
-                      : iceLevel > 0
-                        ? `2px solid ${isDark ? '#8AB8D6' : '#85B4D1'}`
-                        : isBonus
-                          ? `2px solid ${theme.accent}99`
-                          : isDark
-                            ? '1px solid rgba(255,255,255,0.06)'
-                            : '1px solid rgba(255,255,255,0.85)',
+                      : isHint
+                        ? `2px solid ${theme.accent}`
+                        : iceLevel > 0
+                          ? `2px solid ${isDark ? '#8AB8D6' : '#85B4D1'}`
+                          : isBonus
+                            ? `2px solid ${theme.accent}99`
+                            : isDark
+                              ? '1px solid rgba(255,255,255,0.06)'
+                              : '1px solid rgba(255,255,255,0.85)',
                   boxShadow: isSelected
                     ? `0 0 0 2px ${theme.accent}33`
                     : isClearing
                       ? `0 0 14px ${theme.accent}66`
-                      : isDark
-                        ? '0 3px 6px rgba(0,0,0,0.32)'
-                        : '0 3px 6px rgba(62,56,50,0.09)',
+                      : isHint
+                        ? `0 0 0 3px ${theme.accent}55, 0 0 16px ${theme.accent}55`
+                        : isDark
+                          ? '0 3px 6px rgba(0,0,0,0.32)'
+                          : '0 3px 6px rgba(62,56,50,0.09)',
                   transition: 'transform 0.18s ease, border-color 0.18s ease, background-color 0.25s ease',
                   transform: isSelected ? 'scale(0.93)' : 'scale(1)',
                   animation: isClearing
                     ? 'tileVanish 0.26s ease-in forwards'
-                    : 'tileDropIn 0.24s ease-out',
+                    : isHint
+                      ? 'hintPulse 2.2s ease-in-out infinite'
+                      : 'tileDropIn 0.24s ease-out',
                   cursor: 'pointer',
                 }}
               >
