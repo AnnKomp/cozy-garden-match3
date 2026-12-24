@@ -1,5 +1,6 @@
 import React from 'react';
 import { Board as BoardType, IceGrid, Pos } from '../game/types';
+import { BonusParticles } from './BonusParticles';
 import { Theme } from './theme';
 import { TileIcon } from './TileIcon';
 
@@ -74,6 +75,7 @@ export const GameGrid: React.FC<Props> = ({
           const isClearing = clearingKeys.has(`${r},${c}`);
           const isHint = !!hint && hint.some((h) => h.row === r && h.col === c) && !isClearing && !isSelected;
           const isBonus = !!tile && tile.special !== 'none';
+          const isBursting = isClearing && isBonus;
           const iceLevel = ice[r]?.[c] || 0;
 
           let className: string | undefined;
@@ -105,6 +107,7 @@ export const GameGrid: React.FC<Props> = ({
               onPointerUp={(e) => onPointerUp({ row: r, col: c }, e)}
               style={{
                 position: 'relative',
+                zIndex: isBursting ? 5 : undefined,
                 backgroundColor:
                   iceLevel === 2
                     ? isDark
@@ -154,6 +157,7 @@ export const GameGrid: React.FC<Props> = ({
               {tile && (
                 <TileIcon kind={tile.kind} special={tile.special} isDark={isDark} isDropItem={tile.isDropItem} />
               )}
+              {isBursting && tile && <BonusParticles special={tile.special} />}
               {iceLevel === 2 && (
                 <span
                   style={{
