@@ -1,0 +1,57 @@
+.bonus-halo {
+  position: absolute;
+  inset: -5px;
+  border-radius: 22px;
+  filter: blur(8px);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.bonus-halo-row {
+  inset: -3px -8px;
+  background: radial-gradient(ellipse, rgba(232, 184, 88, 0.9), rgba(232, 184, 88, 0) 72%);
+  animation: bonusHalo 3s ease-in-out infinite;
+}
+
+.bonus-halo-col {
+  inset: -8px -3px;
+  background: radial-gradient(ellipse, rgba(232, 184, 88, 0.9), rgba(232, 184, 88, 0) 72%);
+  animation: bonusHalo 3s ease-in-out infinite;
+}
+
+.bonus-halo-bomb {
+  background: radial-gradient(circle, rgba(214, 120, 58, 0.9), rgba(214, 120, 58, 0) 70%);
+  animation: bonusHalo 2.4s ease-in-out infinite;
+}
+
+.bonus-halo-rainbow {
+  opacity: 0.45;
+  background: conic-gradient(from 0deg, #c96a5b, #d49a3a, #5f8d6b, #4e8c8a, #5a7fa3, #8b5e83, #c96a5b);
+  animation: bonusSpin 14s linear infinite;
+}
+
+.bonus-preview {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 2px dashed;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@keyframes bonusHalo {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bonus-halo {
+    animation: none !important;
+  }
+}
