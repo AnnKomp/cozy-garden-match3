@@ -86,7 +86,7 @@ export const Board: React.FC = () => {
   const theme = getTheme(prefs.isDark);
   const buttonStyle = makeButtonStyle(theme, prefs.isDark);
   const zoomStyle: React.CSSProperties = settings.textScale !== 1 ? { zoom: settings.textScale } : {};
-  const showResult = game.status !== 'playing' && !(settings.noFail && game.status === 'lost');
+  const showResult = !(settings.noFail && game.status === 'lost');
 
   return (
     <div
@@ -176,7 +176,7 @@ export const Board: React.FC = () => {
         onPointerDown={game.handlePointerDown}
         onPointerUp={game.handlePointerUp}
       >
-        {showResult && (
+        {game.status !== 'playing' && showResult && (
           <ResultScreen
             status={game.status}
             levelId={game.level.id}
