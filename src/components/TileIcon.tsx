@@ -15,10 +15,10 @@ const PALETTE: Record<
 > = {
   flower: { main: '#C96A5B', light: '#E39081', dark: '#9E4B3E', accent: '#E8B858' },
   berry:  { main: '#8B5E83', light: '#B385AB', dark: '#633D5D', accent: '#6B9975' },
-  leaf:   { main: '#5F8D6B', light: '#86B592', dark: '#41694C', accent: '#DDE8D8' },
+  leaf:   { main: '#4F9A57', light: '#86C48D', dark: '#2F6B3A', accent: '#E4F2DE' },
   sun:    { main: '#D49A3A', light: '#EDBE6B', dark: '#A6721F', accent: '#FFF1CC' },
-  drop:   { main: '#5A7FA3', light: '#89ACC9', dark: '#3D5E7D', accent: '#E0EEF7' },
-  gem:    { main: '#4E8C8A', light: '#7AB8B6', dark: '#326664', accent: '#D8F2F0' },
+  drop:   { main: '#4D88C4', light: '#86B4E0', dark: '#2F5F93', accent: '#E6F2FC' },
+  gem:    { main: '#D9729E', light: '#EFA3C2', dark: '#A94C78', accent: '#FCE4EE' },
 };
 
 const RAINBOW_PETALS = ['#C96A5B', '#D49A3A', '#5F8D6B', '#4E8C8A', '#5A7FA3', '#8B5E83'];
@@ -149,7 +149,13 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem })
 
         {kind === 'leaf' && (
           <g>
-            <path d="M14 50 C12 24, 30 10, 52 12 C52 34, 38 52, 14 50 Z" fill={c.main} />
+            <path
+              d="M14 50 C12 24, 30 10, 52 12 C52 34, 38 52, 14 50 Z"
+              fill={c.main}
+              stroke={c.dark}
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
             <path
               d="M14 50 C12 24, 30 10, 52 12 C38 26, 26 38, 14 50 Z"
               fill={c.light}
@@ -213,7 +219,13 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem })
 
         {kind === 'drop' && (
           <g>
-            <path d="M32 9 C32 9, 51 30, 51 41 A19 19 0 1 1 13 41 C13 30, 32 9, 32 9 Z" fill={c.main} />
+            <path
+              d="M32 9 C32 9, 51 30, 51 41 A19 19 0 1 1 13 41 C13 30, 32 9, 32 9 Z"
+              fill={c.main}
+              stroke={c.dark}
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
             <path
               d="M32 14 C32 14, 46 31, 46 40 A14 14 0 0 1 20 46 C26 49, 43 47, 45 36 C46 30, 32 14, 32 14 Z"
               fill={c.dark}
@@ -233,7 +245,13 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem })
 
         {kind === 'gem' && (
           <g>
-            <polygon points="32,8 54,32 32,56 10,32" fill={c.main} />
+            <polygon
+              points="32,8 54,32 32,56 10,32"
+              fill={c.main}
+              stroke={c.dark}
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
             <polygon points="32,8 54,32 32,32" fill={c.light} opacity="0.75" />
             <polygon points="32,8 10,32 32,32" fill={c.light} opacity="0.35" />
             <polygon points="32,56 54,32 32,32" fill={c.dark} opacity="0.4" />
