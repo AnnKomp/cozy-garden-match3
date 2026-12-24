@@ -1,5 +1,6 @@
 import React from 'react';
 import { SpecialType, TileKind } from '../game/types';
+import './bonus.css';
 
 interface Props {
   kind: TileKind;
@@ -67,6 +68,7 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem })
   if (special === 'rainbow') {
     return (
       <div
+        className="bonus-breathe"
         style={{
           position: 'relative',
           width: '88%',
@@ -79,7 +81,7 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem })
             : 'drop-shadow(0 3px 6px rgba(184,125,59,0.3))',
         }}
       >
-        <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+        <svg className="bonus-rainbow" viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
           <circle cx="32" cy="32" r="26" fill={isDark ? '#3D372E' : '#FFF7E8'} opacity="0.9" />
           {RAINBOW_PETALS.map((color, i) => (
             <ellipse
@@ -243,20 +245,20 @@ export const TileIcon: React.FC<Props> = ({ kind, special, isDark, isDropItem })
         {special === 'row' && (
           <g opacity="0.92">
             <rect x="4" y="27" width="56" height="10" rx="5" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.82" />
-            <path d="M14 32 L50 32 M18 26 L11 32 L18 38 M46 26 L53 32 L46 38" stroke="#D49A3A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            <path className="bonus-stretch-x" d="M14 32 L50 32 M18 26 L11 32 L18 38 M46 26 L53 32 L46 38" stroke="#D49A3A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           </g>
         )}
         {special === 'col' && (
           <g opacity="0.92">
             <rect x="27" y="4" width="10" height="56" rx="5" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.82" />
-            <path d="M32 14 L32 50 M26 18 L32 11 L38 18 M26 46 L32 53 L38 46" stroke="#D49A3A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            <path className="bonus-stretch-y" d="M32 14 L32 50 M26 18 L32 11 L38 18 M26 46 L32 53 L38 46" stroke="#D49A3A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           </g>
         )}
         {special === 'bomb' && (
           <g>
-            <circle cx="32" cy="32" r="24" fill="none" stroke="#E8B858" strokeWidth="3.2" strokeDasharray="6 4" />
+            <circle className="bonus-ring" cx="32" cy="32" r="24" fill="none" stroke="#E8B858" strokeWidth="3.2" strokeDasharray="6 4" />
             <circle cx="32" cy="32" r="11" fill={isDark ? '#24221F' : '#FAF6EE'} opacity="0.88" />
-            <path d="M32 24 L34.5 29.5 L40 32 L34.5 34.5 L32 40 L29.5 34.5 L24 32 L29.5 29.5 Z" fill="#D49A3A" />
+            <path className="bonus-star" d="M32 24 L34.5 29.5 L40 32 L34.5 34.5 L32 40 L29.5 34.5 L24 32 L29.5 29.5 Z" fill="#D49A3A" />
           </g>
         )}
       </svg>

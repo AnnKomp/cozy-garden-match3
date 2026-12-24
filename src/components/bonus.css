@@ -1,0 +1,139 @@
+.bonus-rainbow {
+  animation: bonusSpin 26s linear infinite;
+}
+
+.bonus-breathe {
+  animation: bonusBreathe 3.2s ease-in-out infinite;
+}
+
+.bonus-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bonusSpin 16s linear infinite;
+}
+
+.bonus-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bonusPulse 2.4s ease-in-out infinite;
+}
+
+.bonus-stretch-x {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bonusStretchX 2s ease-in-out infinite;
+}
+
+.bonus-stretch-y {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bonusStretchY 2s ease-in-out infinite;
+}
+
+.bonus-spawn {
+  animation: bonusSpawn 0.55s ease-out;
+}
+
+.bonus-burst {
+  animation: bonusBurst 0.28s ease-out forwards;
+}
+
+@keyframes bonusSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bonusBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes bonusPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.85;
+  }
+}
+
+@keyframes bonusStretchX {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(1.1);
+  }
+}
+
+@keyframes bonusStretchY {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes bonusSpawn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+    box-shadow: 0 0 0 0 rgba(232, 184, 88, 0);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.16);
+    box-shadow: 0 0 0 8px rgba(232, 184, 88, 0.35);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(232, 184, 88, 0);
+  }
+}
+
+@keyframes bonusBurst {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bonus-rainbow,
+  .bonus-breathe,
+  .bonus-ring,
+  .bonus-star,
+  .bonus-stretch-x,
+  .bonus-stretch-y {
+    animation: none !important;
+  }
+
+  .bonus-spawn {
+    animation: tileDropIn 0.24s ease-out !important;
+  }
+
+  .bonus-burst {
+    animation: tileVanish 0.26s ease-in forwards !important;
+  }
+}
