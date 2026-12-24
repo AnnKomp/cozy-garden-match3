@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ACHIEVEMENTS,
+  loadStats,
+  loadUnlocked,
+  newlyUnlocked,
+  registerVisit,
+  saveStats,
+  saveUnlocked,
+  Stats,
+} from '../game/achievements';
+import {
   clearCellsAndRefill,
   createEmptyProgress,
   createLevelState,
@@ -25,9 +35,11 @@ import {
   RewardItem,
   saveDaily,
   saveInventory,
+  todayKey,
 } from '../game/rewards';
 import { music, sound } from '../game/sound';
 import { Board as BoardType, GoalProgress, IceGrid, LevelGoal, Pos, TileKind } from '../game/types';
+import { AchievementsScreen } from './AchievementsScreen';
 import { DailyReward } from './DailyReward';
 import { GardenScreen } from './GardenScreen';
 import { ResultScreen } from './ResultScreen';
@@ -98,6 +110,12 @@ export const Board: React.FC = () => {
   const [gardenMode, setGardenMode] = useState<'reward' | 'browse' | null>(null);
   const claimable = canClaimToday(daily);
   const gardenDone = levelNum - 1;
+
+  const [stats, setStats] = useState<Stats>(() => loadStats());
+  const [unlocked, setUnlocked] = useState<string[]>(() => loadUnlocked());
+  const [showAch, setShowAch] = useState(false);
+  const statsRef = useRef<Stats>(stats);
+  const unlockedRef = useRef<string[]>(unlocked);
 
   const [clearingKeys, setClearingKeys] = useState<Set<string>>(() => new Set());
   const [score, setScore] = useState<number>(() => Number(localStorage.getItem('mom_score') || 0));
@@ -176,6 +194,42 @@ export const Board: React.FC = () => {
     }, ms);
   };
 
+  const commitStats = (next: Stats, levels: number) => {
+    statsRef.current = next;
+    setStats(next);
+    saveStats(next);
+
+    const fresh = newlyUnlocked(next, levels, unlockedRef.current);
+    if (fresh.length === 0) return;
+
+    const ids = [...unlockedRef.current, ...fresh.map((a) => a.id)];
+    unlockedRef.current = ids;
+    setUnlocked(ids);
+    saveUnlocked(ids);
+
+    const rewards = fresh.map((a) => a.reward).filter((r): r is RewardItem => !!r);
+    if (rewards.length > 0) {
+      setInv((prev) => {
+        const n = { ...prev };
+        rewards.forEach((r) => {
+          n[r] += 1;
+        });
+        saveInventory(n);
+        return n;
+      });
+    }
+
+    const first = fresh[0];
+    const extra = first.reward ? ` · ${ITEM_INFO[first.reward].icon}` : '';
+    const more = fresh.length > 1 ? ` (+${fresh.length - 1})` : '';
+    showNotice(`🏅 Новый значок: ${first.name}${extra}${more}`, 3500);
+  };
+
+  useEffect(() => {
+    commitStats(registerVisit(statsRef.current, todayKey()), levelNum - 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const ensureMusicStarted = () => {
     if (musicOn && !music.isRunning()) music.start();
   };
@@ -214,6 +268,7 @@ export const Board: React.FC = () => {
     saveInventory(res.inventory);
     setLastReward(res.reward);
     sound.win(soundOn);
+    commitStats({ ...statsRef.current, gifts: statsRef.current.gifts + 1 }, levelNum - 1);
   };
 
   const useBooster = (item: RewardItem) => {
@@ -263,6 +318,13 @@ export const Board: React.FC = () => {
     let currentIce = ice;
     let comboStep = 0;
 
+    const acc = { flowers: 0, ice: 0, dropped: 0, lines: 0, bombs: 0, rainbows: 0, combos: 0, wonders: 0 };
+    const addDelta = (d: StepDelta) => {
+      acc.flowers += d.collected.flower || 0;
+      acc.ice += d.iceCleared;
+      acc.dropped += d.dropped;
+    };
+
     const directCombo = getDirectCombo(board, a, b);
     let current = swapTiles(board, a, b);
     setBoard(current);
@@ -292,6 +354,9 @@ export const Board: React.FC = () => {
       runningProgress = mergeDelta(runningProgress, res.delta);
       setProgress(runningProgress);
       setIce(currentIce);
+      addDelta(res.delta);
+      if (!directCombo.label.includes('Радужный цветок')) acc.combos += 1;
+      if (directCombo.label.includes('Садовое чудо')) acc.wonders += 1;
 
       const pts = res.delta.clearedCount * 15;
       runningScore += pts;
@@ -317,6 +382,9 @@ export const Board: React.FC = () => {
       if (res.spawnedLabel) {
         sound.bonus(soundOn);
         showNotice(res.spawnedLabel, 1100);
+        if (res.spawnedLabel.includes('Бомба')) acc.bombs += 1;
+        else if (res.spawnedLabel.includes('Радужный')) acc.rainbows += 1;
+        else if (res.spawnedLabel.includes('Линейный')) acc.lines += 1;
       }
 
       current = res.nextBoard;
@@ -324,6 +392,7 @@ export const Board: React.FC = () => {
       runningProgress = mergeDelta(runningProgress, res.delta);
       setProgress(runningProgress);
       setIce(currentIce);
+      addDelta(res.delta);
 
       const stepPoints = res.delta.clearedCount * 10 * (comboStep + 1);
       runningScore += stepPoints;
@@ -338,7 +407,27 @@ export const Board: React.FC = () => {
       matches = findMatches(current);
     }
 
-    if (isAllGoalsMet(level.goals, runningProgress)) {
+    const won = isAllGoalsMet(level.goals, runningProgress);
+    const base = statsRef.current;
+    commitStats(
+      {
+        ...base,
+        flowers: base.flowers + acc.flowers,
+        ice: base.ice + acc.ice,
+        dropped: base.dropped + acc.dropped,
+        lines: base.lines + acc.lines,
+        bombs: base.bombs + acc.bombs,
+        rainbows: base.rainbows + acc.rainbows,
+        combos: base.combos + acc.combos,
+        wonders: base.wonders + acc.wonders,
+        maxCascade: Math.max(base.maxCascade, comboStep),
+        calmWins: base.calmWins + (won && nextMoves / level.moves >= 0.4 ? 1 : 0),
+        darkWins: base.darkWins + (won && isDark ? 1 : 0),
+      },
+      won ? levelNum : levelNum - 1
+    );
+
+    if (won) {
       sound.win(soundOn);
       await sleep(350);
       setStatus('won');
@@ -429,6 +518,14 @@ export const Board: React.FC = () => {
   };
 
   const boosterActive = !isBusy && status === 'playing';
+  const popupColors = {
+    text: theme.text,
+    muted: theme.muted,
+    accent: theme.accent,
+    success: theme.success,
+    card: theme.card,
+    panel: theme.panel,
+  };
 
   return (
     <div
@@ -731,14 +828,7 @@ export const Board: React.FC = () => {
               target: g.target,
             }))}
             isDark={isDark}
-            colors={{
-              text: theme.text,
-              muted: theme.muted,
-              accent: theme.accent,
-              success: theme.success,
-              card: theme.card,
-              panel: theme.panel,
-            }}
+            colors={popupColors}
             onNext={() => {
               loadLevel(levelNum + 1);
               setGardenMode('reward');
@@ -814,27 +904,30 @@ export const Board: React.FC = () => {
 
       <div
         style={{
-          height: '30px',
+          width: '100%',
+          maxWidth: '460px',
+          minHeight: '40px',
           marginTop: '10px',
-          fontSize: '16px',
-          fontWeight: 600,
-          color: theme.accent,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
         }}
       >
-        {notice}
+        <div style={{ flex: 1, fontSize: '16px', fontWeight: 600, color: theme.accent }}>{notice}</div>
+        <button
+          onClick={() => setShowAch(true)}
+          style={{ ...buttonStyle, fontSize: '14px', whiteSpace: 'nowrap' }}
+          aria-label="Значки"
+        >
+          🏅 {unlocked.length}/{ACHIEVEMENTS.length}
+        </button>
       </div>
 
       {showDaily && (
         <DailyReward
           isDark={isDark}
-          colors={{
-            text: theme.text,
-            muted: theme.muted,
-            accent: theme.accent,
-            success: theme.success,
-            card: theme.card,
-            panel: theme.panel,
-          }}
+          colors={popupColors}
           daily={daily}
           canClaim={claimable}
           lastReward={lastReward}
@@ -848,15 +941,19 @@ export const Board: React.FC = () => {
           mode={gardenMode}
           gardenDone={gardenDone}
           isDark={isDark}
-          colors={{
-            text: theme.text,
-            muted: theme.muted,
-            accent: theme.accent,
-            success: theme.success,
-            card: theme.card,
-            panel: theme.panel,
-          }}
+          colors={popupColors}
           onClose={() => setGardenMode(null)}
+        />
+      )}
+
+      {showAch && (
+        <AchievementsScreen
+          isDark={isDark}
+          colors={popupColors}
+          stats={stats}
+          levels={status === 'won' ? levelNum : levelNum - 1}
+          unlocked={unlocked}
+          onClose={() => setShowAch(false)}
         />
       )}
     </div>
