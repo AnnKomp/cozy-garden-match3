@@ -1,6 +1,10 @@
+import type { SpecialType } from './types';
+
 let ctx: AudioContext | null = null;
 let sfxVolume = 1;
 let musicVolume = 1;
+
+export type BonusSoundKind = 'line' | 'bomb' | 'rainbow' | 'wonder';
 
 export function setVolumes(sfx: number, musicVol: number) {
   sfxVolume = Math.max(0, Math.min(1, sfx));
@@ -125,6 +129,47 @@ export const sound = {
     [0, 2, 3, 5].forEach((idx, i) => {
       playTone(PENTATONIC[idx], 0.34, 0.11, 'sine', i * 0.065);
     });
+  },
+  spawn(enabled: boolean, special: SpecialType) {
+    if (!enabled || special === 'none') return;
+    if (special === 'row' || special === 'col') {
+      [0, 3, 5].forEach((idx, i) => {
+        playTone(PENTATONIC[idx], 0.22, 0.08, 'triangle', i * 0.05);
+      });
+      playTone(PENTATONIC[7], 0.3, 0.04, 'sine', 0.16);
+    } else if (special === 'bomb') {
+      playTone(130.81, 0.45, 0.14, 'sine', 0, 0.02);
+      playTone(196.0, 0.3, 0.08, 'triangle', 0.06);
+      playTone(PENTATONIC[4], 0.25, 0.05, 'sine', 0.18);
+    } else {
+      PENTATONIC.forEach((freq, i) => {
+        playTone(freq, 0.3, 0.06, 'sine', i * 0.05);
+      });
+    }
+  },
+  activate(enabled: boolean, kind: BonusSoundKind) {
+    if (!enabled) return;
+    if (kind === 'line') {
+      [7, 5, 4, 3, 2, 0].forEach((idx, i) => {
+        playTone(PENTATONIC[idx], 0.16, 0.08, 'triangle', i * 0.035);
+      });
+    } else if (kind === 'bomb') {
+      playTone(98.0, 0.55, 0.18, 'sine', 0, 0.01);
+      playTone(146.83, 0.4, 0.1, 'triangle', 0.02);
+      playTone(73.42, 0.7, 0.12, 'sine', 0.05, 0.02);
+    } else if (kind === 'rainbow') {
+      [0, 2, 3, 5, 7].forEach((idx, i) => {
+        playTone(PENTATONIC[idx], 0.4, 0.1, 'sine', i * 0.06);
+      });
+      playTone(PENTATONIC[7] * 0.75, 0.6, 0.05, 'sine', 0.35);
+    } else {
+      [261.63, 329.63, 392.0, 523.25, 659.25].forEach((freq, i) => {
+        playTone(freq, 0.9, 0.09, 'sine', i * 0.05);
+      });
+      [5, 6, 7].forEach((idx, i) => {
+        playTone(PENTATONIC[idx], 0.35, 0.05, 'triangle', 0.4 + i * 0.07);
+      });
+    }
   },
   win(enabled: boolean) {
     if (!enabled) return;

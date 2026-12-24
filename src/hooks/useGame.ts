@@ -1,6 +1,7 @@
 import { MutableRefObject, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { Stats } from '../game/achievements';
 import {
+  ComboType,
   clearCellsAndRefill,
   createEmptyProgress,
   createLevelState,
@@ -19,12 +20,47 @@ import { findHint } from '../game/hint';
 import { getLevel } from '../game/levels';
 import { Inventory, RewardItem } from '../game/rewards';
 import { clearSave, loadSave, saveGame } from '../game/save';
-import { sound } from '../game/sound';
-import { Board, GoalProgress, IceGrid, Pos } from '../game/types';
+import { BonusSoundKind, sound } from '../game/sound';
+import { Board, GoalProgress, IceGrid, Pos, SpecialType } from '../game/types';
 
 export const GRID_SIZE = 6;
 const HINT_DELAY_MS = 9000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const SPECIAL_RANK: Record<SpecialType, number> = { none: 0, row: 1, col: 1, bomb: 2, rainbow: 3 };
+
+const COMBO_SOUND: Record<ComboType, BonusSoundKind> = {
+  wonder: 'wonder',
+  rainbow: 'rainbow',
+  cross: 'line',
+  mega: 'bomb',
+  bigCross: 'bomb',
+};
+
+function pickStrongest(list: SpecialType[]): SpecialType {
+  let best: SpecialType = 'none';
+  list.forEach((s) => {
+    if (SPECIAL_RANK[s] > SPECIAL_RANK[best]) best = s;
+  });
+  return best;
+}
+
+function strongestInCells(board: Board, keys: Set<string>): SpecialType {
+  const found: SpecialType[] = [];
+  keys.forEach((k) => {
+    const [r, c] = k.split(',').map(Number);
+    const t = board[r]?.[c];
+    if (t) found.push(t.special);
+  });
+  return pickStrongest(found);
+}
+
+function toSoundKind(special: SpecialType): BonusSoundKind | null {
+  if (special === 'row' || special === 'col') return 'line';
+  if (special === 'bomb') return 'bomb';
+  if (special === 'rainbow') return 'rainbow';
+  return null;
+}
 
 export interface FloatingPopup {
   id: number;
@@ -247,7 +283,8 @@ export function useGame(o: Options) {
     }
 
     setUndo(null);
-    sound.bonus(soundOn);
+    if (item === 'rainbow') sound.spawn(soundOn, 'rainbow');
+    else sound.bonus(soundOn);
     spendItem(item);
   };
 
@@ -288,7 +325,7 @@ export function useGame(o: Options) {
     setMovesLeft(nextMoves);
 
     if (directCombo) {
-      sound.bonus(soundOn);
+      sound.activate(soundOn, COMBO_SOUND[directCombo.type]);
       showNotice(directCombo.label, 1400);
       setClearingKeys(directCombo.cells);
       await sleep(300);
@@ -319,14 +356,17 @@ export function useGame(o: Options) {
     let movedPos: Pos | undefined = b;
 
     while (matches.length > 0) {
+      const clearing = getClearingCells(current, matches);
       sound.match(soundOn, comboStep);
-      setClearingKeys(getClearingCells(current, matches));
+      const triggered = toSoundKind(strongestInCells(current, clearing));
+      if (triggered) sound.activate(soundOn, triggered);
+      setClearingKeys(clearing);
       await sleep(260);
 
       setClearingKeys(new Set());
       const res = resolveMatches(current, currentIce, matches, movedPos);
       if (res.spawnedLabel) {
-        sound.bonus(soundOn);
+        sound.spawn(soundOn, pickStrongest(res.spawned));
         showNotice(res.spawnedLabel, 1100);
       }
       res.spawned.forEach((s) => {
