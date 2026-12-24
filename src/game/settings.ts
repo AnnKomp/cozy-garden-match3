@@ -4,6 +4,8 @@ export interface Settings {
   musicVol: number;
   calm: boolean;
   hints: boolean;
+  noFail: boolean;
+  haptics: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -12,6 +14,8 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVol: 1,
   calm: false,
   hints: true,
+  noFail: false,
+  haptics: true,
 };
 
 const KEY = 'mom_settings';
@@ -34,6 +38,8 @@ export function loadSettings(): Settings {
         musicVol: clamp01(p.musicVol, 1),
         calm: p.calm === true,
         hints: p.hints !== false,
+        noFail: p.noFail === true,
+        haptics: p.haptics !== false,
       };
     }
   } catch {
