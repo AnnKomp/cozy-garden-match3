@@ -167,6 +167,14 @@ export const SettingsScreen: React.FC<Props> = ({ isDark, colors, settings, onCh
         <div style={{ ...section, display: 'grid', gap: '8px' }}>
           {toggle(settings.calm, () => onChange({ calm: !settings.calm }), 'Спокойный режим (без анимаций)')}
           {toggle(settings.hints, () => onChange({ hints: !settings.hints }), 'Мягкие подсказки хода')}
+          {toggle(settings.noFail, () => onChange({ noFail: !settings.noFail }), 'Без проигрышей')}
+          <div style={{ fontSize: '13px', color: colors.muted, lineHeight: 1.4 }}>
+            Когда ходы заканчиваются, игра сама добавляет ещё 5, и можно спокойно доиграть уровень.
+          </div>
+          {toggle(settings.haptics, () => onChange({ haptics: !settings.haptics }), 'Лёгкая вибрация на бонусах')}
+          <div style={{ fontSize: '13px', color: colors.muted, lineHeight: 1.4 }}>
+            Работает не на всех телефонах: в браузере iPhone вибрации нет. В спокойном режиме она отключена.
+          </div>
         </div>
 
         <div style={section}>
