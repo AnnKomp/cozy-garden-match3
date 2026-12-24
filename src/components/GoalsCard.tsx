@@ -1,7 +1,8 @@
 import React from 'react';
-import { getGoalCurrent, getGoalIcon } from '../game/goals';
+import { getGoalCurrent } from '../game/goals';
 import { GoalProgress, LevelGoal } from '../game/types';
 import { Theme } from './theme';
+import { TileIcon } from './TileIcon';
 
 interface Props {
   theme: Theme;
@@ -11,6 +12,32 @@ interface Props {
   progress: GoalProgress;
   movesLeft: number;
 }
+
+const iconBox: React.CSSProperties = {
+  width: '32px',
+  height: '32px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+};
+
+const GoalIcon: React.FC<{ goal: LevelGoal; isDark: boolean }> = ({ goal, isDark }) => {
+  if (goal.type === 'collect') {
+    return (
+      <span style={iconBox}>
+        <TileIcon kind={goal.kind} special="none" isDark={isDark} />
+      </span>
+    );
+  }
+  if (goal.type === 'drop') {
+    return (
+      <span style={iconBox}>
+        <TileIcon kind="flower" special="none" isDark={isDark} isDropItem />
+      </span>
+    );
+  }
+  return <span style={{ ...iconBox, fontSize: '22px' }}>❄️</span>;
+};
 
 export const GoalsCard: React.FC<Props> = ({ theme, isDark, zoomStyle, goals, progress, movesLeft }) => (
   <div
@@ -41,7 +68,7 @@ export const GoalsCard: React.FC<Props> = ({ theme, isDark, zoomStyle, goals, pr
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              padding: '5px 10px',
+              padding: '4px 10px 4px 6px',
               borderRadius: '12px',
               backgroundColor: done
                 ? isDark
@@ -53,7 +80,7 @@ export const GoalsCard: React.FC<Props> = ({ theme, isDark, zoomStyle, goals, pr
               color: done ? theme.success : theme.text,
             }}
           >
-            <span>{getGoalIcon(g)}</span>
+            <GoalIcon goal={g} isDark={isDark} />
             <span>{done ? '✓' : `${curr}/${g.target}`}</span>
           </div>
         );
