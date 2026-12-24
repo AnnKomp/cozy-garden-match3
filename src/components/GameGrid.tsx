@@ -3,6 +3,7 @@ import { Board as BoardType, IceGrid, Pos } from '../game/types';
 import { BonusParticles } from './BonusParticles';
 import { Theme } from './theme';
 import { TileIcon } from './TileIcon';
+import './halo.css';
 
 interface Props {
   board: BoardType;
@@ -48,6 +49,30 @@ export const GameGrid: React.FC<Props> = ({
     return Math.min(d * 18, 72);
   };
 
+  const previewKeys = new Set<string>();
+  if (selected) {
+    const chosen = board[selected.row]?.[selected.col];
+    if (chosen && !chosen.isDropItem) {
+      const rows = board.length;
+      const cols = board[0].length;
+      const addPreview = (r: number, c: number) => {
+        if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+        if (r === selected.row && c === selected.col) return;
+        if (board[r][c]?.isDropItem) return;
+        previewKeys.add(`${r},${c}`);
+      };
+      if (chosen.special === 'row') {
+        for (let c = 0; c < cols; c++) addPreview(selected.row, c);
+      } else if (chosen.special === 'col') {
+        for (let r = 0; r < rows; r++) addPreview(r, selected.col);
+      } else if (chosen.special === 'bomb') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) addPreview(selected.row + dr, selected.col + dc);
+        }
+      }
+    }
+  }
+
   return (
     <div
       style={{
@@ -76,6 +101,7 @@ export const GameGrid: React.FC<Props> = ({
           const isHint = !!hint && hint.some((h) => h.row === r && h.col === c) && !isClearing && !isSelected;
           const isBonus = !!tile && tile.special !== 'none';
           const isBursting = isClearing && isBonus;
+          const isPreview = previewKeys.has(`${r},${c}`) && !isClearing;
           const iceLevel = ice[r]?.[c] || 0;
 
           let className: string | undefined;
@@ -154,8 +180,14 @@ export const GameGrid: React.FC<Props> = ({
                 cursor: 'pointer',
               }}
             >
+              {isBonus && !isClearing && tile && (
+                <span className={`bonus-halo bonus-halo-${tile.special}`} aria-hidden="true" />
+              )}
               {tile && (
                 <TileIcon kind={tile.kind} special={tile.special} isDark={isDark} isDropItem={tile.isDropItem} />
+              )}
+              {isPreview && (
+                <span className="bonus-preview" aria-hidden="true" style={{ borderColor: theme.accent }} />
               )}
               {isBursting && tile && <BonusParticles special={tile.special} />}
               {iceLevel === 2 && (
