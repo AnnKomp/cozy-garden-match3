@@ -18,6 +18,7 @@ import { DailyReward } from './DailyReward';
 import { GameGrid } from './GameGrid';
 import { GardenScreen } from './GardenScreen';
 import { GoalsCard } from './GoalsCard';
+import { HomeScreen } from './HomeScreen';
 import { ResultScreen } from './ResultScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { getTheme, makeButtonStyle } from './theme';
@@ -34,12 +35,14 @@ export const Board: React.FC = () => {
   const { stats, unlocked, statsRef, commitStats } = useAchievements(showNotice, addItems);
   const daily = useDaily({ inv, setInv, startOpen: !newPlayer, soundOn: prefs.soundOn });
 
+  const [onHome, setOnHome] = useState(true);
   const [gardenMode, setGardenMode] = useState<'reward' | 'browse' | null>(null);
   const [showAch, setShowAch] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showTutorial, setShowTutorial] = useState<boolean>(newPlayer);
 
-  const paused = daily.showDaily || !!gardenMode || showAch || showSettings || showTutorial;
+  const paused =
+    onHome || daily.showDaily || !!gardenMode || showAch || showSettings || showTutorial;
 
   const game = useGame({
     soundOn: prefs.soundOn,
@@ -82,6 +85,11 @@ export const Board: React.FC = () => {
     daily.claim(() =>
       commitStats({ ...statsRef.current, gifts: statsRef.current.gifts + 1 }, game.levelNum - 1)
     );
+
+  const handlePlay = () => {
+    prefs.ensureMusicStarted();
+    setOnHome(false);
+  };
 
   const theme = getTheme(prefs.isDark);
   const buttonStyle = makeButtonStyle(theme, prefs.isDark);
@@ -135,91 +143,113 @@ export const Board: React.FC = () => {
         .calm .rs-star { opacity: 1 !important; }
       `}</style>
 
-      <TopBar
-        theme={theme}
-        isDark={prefs.isDark}
-        buttonStyle={buttonStyle}
-        zoomStyle={zoomStyle}
-        levelId={game.level.id}
-        levelTitle={game.level.title}
-        displayScore={game.displayScore}
-        scoreBump={game.scoreBump}
-        popups={game.popups}
-        claimable={daily.claimable}
-        musicOn={prefs.musicOn}
-        soundOn={prefs.soundOn}
-        onGarden={() => setGardenMode('browse')}
-        onDaily={daily.openDaily}
-        onMusic={prefs.toggleMusic}
-        onSound={prefs.toggleSound}
-        onTheme={prefs.toggleTheme}
-      />
-
-      <GoalsCard
-        theme={theme}
-        isDark={prefs.isDark}
-        zoomStyle={zoomStyle}
-        goals={game.level.goals}
-        progress={game.progress}
-        movesLeft={game.movesLeft}
-      />
-
-      <GameGrid
-        board={game.board}
-        ice={game.ice}
-        selected={game.selected}
-        clearingKeys={game.clearingKeys}
-        hint={game.hint}
-        theme={theme}
-        isDark={prefs.isDark}
-        size={GRID_SIZE}
-        onPointerDown={game.handlePointerDown}
-        onPointerUp={game.handlePointerUp}
-      >
-        {game.status !== 'playing' && showResult && (
-          <ResultScreen
-            status={game.status}
-            levelId={game.level.id}
-            movesLeft={game.movesLeft}
-            totalMoves={game.level.moves}
-            score={game.displayScore}
-            goals={game.level.goals.map((g) => ({
-              icon: getGoalIcon(g),
-              curr: getGoalCurrent(g, game.progress),
-              target: g.target,
-            }))}
+      {onHome ? (
+        <HomeScreen
+          theme={theme}
+          isDark={prefs.isDark}
+          levelNum={game.levelNum}
+          musicOn={prefs.musicOn}
+          soundOn={prefs.soundOn}
+          claimable={daily.claimable}
+          unlockedCount={unlocked.length}
+          onPlay={handlePlay}
+          onMusic={prefs.toggleMusic}
+          onSound={prefs.toggleSound}
+          onTheme={prefs.toggleTheme}
+          onDaily={daily.openDaily}
+          onAchievements={() => setShowAch(true)}
+          onSettings={() => setShowSettings(true)}
+        />
+      ) : (
+        <>
+          <TopBar
+            theme={theme}
             isDark={prefs.isDark}
-            colors={theme}
-            onNext={() => {
-              game.loadLevel(game.levelNum + 1);
-              setGardenMode('reward');
-            }}
-            onExtra={game.takeExtraMoves}
-            onRetry={() => game.loadLevel(game.levelNum)}
+            buttonStyle={buttonStyle}
+            zoomStyle={zoomStyle}
+            levelId={game.level.id}
+            levelTitle={game.level.title}
+            displayScore={game.displayScore}
+            scoreBump={game.scoreBump}
+            popups={game.popups}
+            claimable={daily.claimable}
+            musicOn={prefs.musicOn}
+            soundOn={prefs.soundOn}
+            onGarden={() => setGardenMode('browse')}
+            onDaily={daily.openDaily}
+            onMusic={prefs.toggleMusic}
+            onSound={prefs.toggleSound}
+            onTheme={prefs.toggleTheme}
           />
-        )}
-      </GameGrid>
 
-      <BoosterBar
-        theme={theme}
-        isDark={prefs.isDark}
-        zoomStyle={zoomStyle}
-        inv={inv}
-        boosterActive={game.boosterActive}
-        canUndo={game.canUndo}
-        onUndo={game.undoMove}
-        onUse={game.applyBooster}
-      />
+          <GoalsCard
+            theme={theme}
+            isDark={prefs.isDark}
+            zoomStyle={zoomStyle}
+            goals={game.level.goals}
+            progress={game.progress}
+            movesLeft={game.movesLeft}
+          />
 
-      <BottomBar
-        theme={theme}
-        buttonStyle={buttonStyle}
-        zoomStyle={zoomStyle}
-        notice={notice}
-        unlockedCount={unlocked.length}
-        onSettings={() => setShowSettings(true)}
-        onAchievements={() => setShowAch(true)}
-      />
+          <GameGrid
+            board={game.board}
+            ice={game.ice}
+            selected={game.selected}
+            clearingKeys={game.clearingKeys}
+            hint={game.hint}
+            theme={theme}
+            isDark={prefs.isDark}
+            size={GRID_SIZE}
+            onPointerDown={game.handlePointerDown}
+            onPointerUp={game.handlePointerUp}
+          >
+            {game.status !== 'playing' && showResult && (
+              <ResultScreen
+                status={game.status}
+                levelId={game.level.id}
+                movesLeft={game.movesLeft}
+                totalMoves={game.level.moves}
+                score={game.displayScore}
+                goals={game.level.goals.map((g) => ({
+                  icon: getGoalIcon(g),
+                  curr: getGoalCurrent(g, game.progress),
+                  target: g.target,
+                }))}
+                isDark={prefs.isDark}
+                colors={theme}
+                onNext={() => {
+                  game.loadLevel(game.levelNum + 1);
+                  setGardenMode('reward');
+                }}
+                onExtra={game.takeExtraMoves}
+                onRetry={() => game.loadLevel(game.levelNum)}
+              />
+            )}
+          </GameGrid>
+
+          <BoosterBar
+            theme={theme}
+            isDark={prefs.isDark}
+            zoomStyle={zoomStyle}
+            inv={inv}
+            boosterActive={game.boosterActive}
+            canUndo={game.canUndo}
+            onUndo={game.undoMove}
+            onUse={game.applyBooster}
+          />
+
+          <BottomBar
+            theme={theme}
+            buttonStyle={buttonStyle}
+            zoomStyle={zoomStyle}
+            notice={notice}
+            unlockedCount={unlocked.length}
+            onHome={() => setOnHome(true)}
+            onSettings={() => setShowSettings(true)}
+            onAchievements={() => setShowAch(true)}
+          />
+        </>
+      )}
 
       {daily.showDaily && (
         <DailyReward

@@ -8,6 +8,7 @@ interface Props {
   zoomStyle: React.CSSProperties;
   notice: string;
   unlockedCount: number;
+  onHome: () => void;
   onSettings: () => void;
   onAchievements: () => void;
 }
@@ -18,6 +19,7 @@ export const BottomBar: React.FC<Props> = ({
   zoomStyle,
   notice,
   unlockedCount,
+  onHome,
   onSettings,
   onAchievements,
 }) => (
@@ -34,6 +36,9 @@ export const BottomBar: React.FC<Props> = ({
       ...zoomStyle,
     }}
   >
+    <button onClick={onHome} style={{ ...buttonStyle, fontSize: '14px', whiteSpace: 'nowrap' }} aria-label="Домой">
+      🏠 Домой
+    </button>
     <div style={{ flex: 1, fontSize: '16px', fontWeight: 600, color: theme.accent }}>{notice}</div>
     <button onClick={onSettings} style={buttonStyle} aria-label="Настройки">
       ⚙️
