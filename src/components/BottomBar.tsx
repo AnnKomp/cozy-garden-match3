@@ -9,9 +9,19 @@ interface Props {
   notice: string;
   unlockedCount: number;
   onHome: () => void;
+  onRestart?: () => void;
   onSettings: () => void;
   onAchievements: () => void;
 }
+
+const ICON_HOME = '\ud83c\udfe0';
+const ICON_RESTART = '\ud83d\udd04';
+const ICON_SETTINGS = '\u2699\ufe0f';
+const ICON_MEDAL = '\ud83c\udfc5';
+const LABEL_HOME = '\u0414\u043e\u043c\u043e\u0439';
+const LABEL_RESTART = '\u041d\u0430\u0447\u0430\u0442\u044c \u0443\u0440\u043e\u0432\u0435\u043d\u044c \u0437\u0430\u043d\u043e\u0432\u043e';
+const LABEL_SETTINGS = '\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438';
+const LABEL_BADGES = '\u0417\u043d\u0430\u0447\u043a\u0438';
 
 export const BottomBar: React.FC<Props> = ({
   theme,
@@ -20,6 +30,7 @@ export const BottomBar: React.FC<Props> = ({
   notice,
   unlockedCount,
   onHome,
+  onRestart,
   onSettings,
   onAchievements,
 }) => (
@@ -36,19 +47,24 @@ export const BottomBar: React.FC<Props> = ({
       ...zoomStyle,
     }}
   >
-    <button onClick={onHome} style={{ ...buttonStyle, fontSize: '14px', whiteSpace: 'nowrap' }} aria-label="Домой">
-      🏠 Домой
+    <button onClick={onHome} style={buttonStyle} aria-label={LABEL_HOME}>
+      {ICON_HOME}
     </button>
-    <div style={{ flex: 1, fontSize: '16px', fontWeight: 600, color: theme.accent }}>{notice}</div>
-    <button onClick={onSettings} style={buttonStyle} aria-label="Настройки">
-      ⚙️
+    {onRestart && (
+      <button onClick={onRestart} style={buttonStyle} aria-label={LABEL_RESTART}>
+        {ICON_RESTART}
+      </button>
+    )}
+    <div style={{ flex: 1, fontSize: '14px', fontWeight: 600, color: theme.accent, lineHeight: 1.2 }}>{notice}</div>
+    <button onClick={onSettings} style={buttonStyle} aria-label={LABEL_SETTINGS}>
+      {ICON_SETTINGS}
     </button>
     <button
       onClick={onAchievements}
       style={{ ...buttonStyle, fontSize: '14px', whiteSpace: 'nowrap' }}
-      aria-label="Значки"
+      aria-label={LABEL_BADGES}
     >
-      🏅 {unlockedCount}/{ACHIEVEMENTS.length}
+      {ICON_MEDAL} {unlockedCount}/{ACHIEVEMENTS.length}
     </button>
   </div>
 );
