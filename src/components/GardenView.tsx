@@ -175,6 +175,70 @@ function sparkle(key: string, x: number, y: number, s: number) {
   );
 }
 
+function fir(key: string, x: number, y: number, s: number) {
+  return (
+    <g key={key} transform={`translate(${x} ${y}) scale(${s})`}>
+      <rect x="-3" y="-6" width="6" height="12" fill="#7d5f43" />
+      <path d="M0 -62 L-20 -26 H-9 L-26 4 H26 L9 -26 H20 Z" fill="#5f8f6a" />
+      <path d="M0 -62 L-20 -26 H-9 L-26 4 H0 Z" fill="#79a984" opacity="0.55" />
+    </g>
+  );
+}
+
+function fern(key: string, x: number, y: number, s: number) {
+  return (
+    <g key={key} transform={`translate(${x} ${y}) scale(${s})`}>
+      <path
+        d="M0 0 Q-10 -10 -17 -26 M0 0 Q-5 -14 -8 -30 M0 0 Q0 -14 0 -32 M0 0 Q5 -14 8 -30 M0 0 Q10 -10 17 -26"
+        stroke="#5f8f5a"
+        strokeWidth="3"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path d="M0 -12 L-6 -16 M0 -18 L6 -22 M0 -24 L-5 -28" stroke="#7aa56f" strokeWidth="2" strokeLinecap="round" fill="none" />
+    </g>
+  );
+}
+
+function mushroom(key: string, x: number, y: number, s: number, cap: string) {
+  return (
+    <g key={key} transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d="M-3 0 Q-4 -9 -3 -10 H3 Q4 -9 3 0 Z" fill="#f1e8d6" />
+      <path d="M-11 -9 Q-11 -22 0 -22 Q11 -22 11 -9 Q0 -6 -11 -9 Z" fill={cap} />
+      <circle cx="-4" cy="-15" r="1.8" fill="#fff" opacity="0.9" />
+      <circle cx="3" cy="-17" r="1.5" fill="#fff" opacity="0.9" />
+      <circle cx="6" cy="-12" r="1.3" fill="#fff" opacity="0.9" />
+    </g>
+  );
+}
+
+function hedgehog(key: string, x: number, y: number, s: number) {
+  return (
+    <g key={key} transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cx="0" cy="-7" rx="14" ry="9" fill="#8a6a4a" />
+      {[-10, -5, 0, 5, 10].map((dx) => (
+        <path key={dx} d={`M${dx} -14 l-2 -5 l4 3 z`} fill="#6b5238" />
+      ))}
+      <ellipse cx="13" cy="-4" rx="7" ry="5" fill="#d9b88f" />
+      <circle cx="17" cy="-5" r="1.1" fill="#2d2a26" />
+      <circle cx="20" cy="-3.5" r="1.3" fill="#2d2a26" />
+      <path d="M-6 0 v3 M4 0 v3" stroke="#6b5238" strokeWidth="2" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function bee(key: string, x: number, y: number, s: number) {
+  return (
+    <g key={key} transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cx="-2" cy="-6" rx="4" ry="2.6" fill="#fff" opacity="0.75" transform="rotate(-25 -2 -6)" />
+      <ellipse cx="3" cy="-6" rx="4" ry="2.6" fill="#fff" opacity="0.75" transform="rotate(25 3 -6)" />
+      <ellipse cx="0" cy="0" rx="7" ry="4.6" fill="#f0c04d" />
+      <path d="M-2 -4 V4 M2.5 -4 V4" stroke="#3a2f22" strokeWidth="2" />
+      <circle cx="6" cy="-0.5" r="2" fill="#3a2f22" />
+    </g>
+  );
+}
+
 function yard(s: number, g: G) {
   return (
     <>
@@ -522,6 +586,168 @@ function terrace(s: number, g: G) {
   );
 }
 
+function meadow(s: number, g: G) {
+  return (
+    <>
+      <rect width="320" height="200" fill={pick(['#d3ccbf', '#d9d2c3', '#dde4d4', '#d3e6ea', '#cfe7ef', '#cfe8f0', '#d6edf4'], s)} />
+      {s >= 2 && <circle cx="58" cy="36" r="16" fill="#F3D58A" opacity="0.9" />}
+      <path
+        d="M0 112 Q90 94 170 108 T320 102 V200 H0 Z"
+        fill={pick(['#a9a07a', '#aaa27c', '#a8b985', '#9db97e', '#93b478', '#8fb074', '#8aad70'], s)}
+      />
+      <rect y="168" width="320" height="32" fill="#000" opacity="0.05" />
+      {s < 1 && (
+        <>
+          {weeds('mw', [[30, 150], [70, 172], [115, 140], [160, 176], [205, 150], [250, 170], [292, 142]])}
+          {weeds('mx', [[50, 188], [140, 156], [230, 186], [275, 160]])}
+        </>
+      )}
+      {g(
+        1,
+        'mown',
+        <g stroke="#ffffff" strokeWidth="7" opacity="0.12" strokeLinecap="round">
+          {[0, 1, 2, 3].map((i) => (
+            <path key={i} d={`M${24 + i * 10} ${130 + i * 17} H${296 - i * 10}`} />
+          ))}
+        </g>
+      )}
+      {g(
+        2,
+        'seeds',
+        <g>
+          {[[48, 160], [96, 182], [150, 150], [206, 176], [262, 156], [286, 184]].map(([x, y]) => (
+            <g key={`sd${x}${y}`}>
+              <ellipse cx={x} cy={y} rx="9" ry="3.4" fill="#8d6a49" opacity="0.7" />
+              <path d={`M${x} ${y} v-6 M${x - 3} ${y} q-1 -4 -3 -5 M${x + 3} ${y} q1 -4 3 -5`} stroke="#6f9a65" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+            </g>
+          ))}
+        </g>
+      )}
+      {g(
+        3,
+        'daisies',
+        <g>
+          {[[40, 172], [104, 150], [168, 180], [236, 160], [292, 184]].map(([x, y]) => daisyOnStem(`md${x}${y}`, x, y, 1.1))}
+        </g>
+      )}
+      {g(
+        4,
+        'poppies',
+        <g>
+          {flower('mp1', 74, 168, 1, '#d9534f', '#3a2a2a')}
+          {flower('mp2', 130, 186, 0.9, '#d9534f', '#3a2a2a')}
+          {flower('mp3', 196, 150, 0.8, '#d9534f', '#3a2a2a')}
+          {flower('mp4', 266, 174, 1, '#d9534f', '#3a2a2a')}
+          {flower('mc1', 58, 152, 0.8, '#6f8fd0', '#f2ecd0')}
+          {flower('mc2', 214, 184, 0.9, '#6f8fd0', '#f2ecd0')}
+          {flower('mc3', 150, 164, 0.8, '#6f8fd0', '#f2ecd0')}
+        </g>
+      )}
+      {g(
+        5,
+        'hive',
+        <g transform="translate(262 138)">
+          <rect x="-12" y="0" width="3" height="14" fill="#8a6a4a" />
+          <rect x="9" y="0" width="3" height="14" fill="#8a6a4a" />
+          <rect x="-16" y="-8" width="32" height="10" rx="3" fill="#e0b45c" />
+          <rect x="-14" y="-18" width="28" height="10" rx="3" fill="#e8c06c" />
+          <rect x="-12" y="-28" width="24" height="10" rx="3" fill="#e0b45c" />
+          <path d="M-16 -28 L0 -40 L16 -28 Z" fill="#b8704a" />
+          <ellipse cx="0" cy="-3" rx="3" ry="2.4" fill="#5a3f2a" />
+        </g>
+      )}
+      {g(
+        6,
+        'bees',
+        <g>
+          {bee('bb1', 226, 118, 1.2)}
+          {bee('bb2', 246, 96, 1)}
+          {bee('bb3', 110, 128, 1.1)}
+          {butterfly('mb1', 164, 112, 1, '#e8a0b8', '#f3c7d4')}
+          {butterfly('mb2', 52, 124, 0.9, '#8fb8e0', '#bcd6ee')}
+        </g>
+      )}
+    </>
+  );
+}
+
+function forest(s: number, g: G) {
+  return (
+    <>
+      <rect width="320" height="200" fill={pick(['#c9c3b6', '#cfc9bb', '#d6dccf', '#d0e0e2', '#cbe0e6', '#c8dde4', '#c4dbe3'], s)} />
+      {s >= 2 && <circle cx="262" cy="34" r="14" fill="#F3D58A" opacity="0.85" />}
+      <path
+        d="M0 116 Q100 98 180 112 T320 106 V200 H0 Z"
+        fill={pick(['#8f8467', '#92886a', '#8aa475', '#82a070', '#7c9c6b', '#779866', '#729462'], s)}
+      />
+      <rect y="170" width="320" height="30" fill="#000" opacity="0.06" />
+      {s < 1 && (
+        <>
+          {weeds('fw', [[40, 168], [80, 140], [250, 172], [290, 138], [200, 190]])}
+          <rect x="120" y="168" width="70" height="12" rx="6" fill="#7d5f43" />
+          <ellipse cx="122" cy="174" rx="4" ry="6" fill="#a58562" />
+        </>
+      )}
+      {g(
+        1,
+        'path',
+        <path
+          d="M110 200 Q145 165 150 140 Q153 122 172 112 L190 116 Q172 128 176 146 Q178 168 215 200 Z"
+          fill="#d6c3a0"
+        />
+      )}
+      {g(
+        2,
+        'firs',
+        <g>
+          {fir('f1', 56, 140, 1.25)}
+          {fir('f2', 268, 132, 1.15)}
+          {fir('f3', 22, 186, 0.95)}
+          {fir('f4', 300, 182, 1)}
+        </g>
+      )}
+      {g(
+        3,
+        'ferns',
+        <g>
+          {fern('fe1', 96, 178, 1)}
+          {fern('fe2', 232, 174, 1.1)}
+          {fern('fe3', 130, 150, 0.8)}
+          {fern('fe4', 58, 188, 0.9)}
+        </g>
+      )}
+      {g(
+        4,
+        'mush',
+        <g>
+          {mushroom('m1', 92, 190, 1.2, '#c96a5b')}
+          {mushroom('m2', 222, 190, 1, '#e0a15a')}
+          {mushroom('m3', 108, 194, 0.8, '#c96a5b')}
+        </g>
+      )}
+      {g(
+        5,
+        'birdhouse',
+        <g transform="translate(236 112)">
+          <rect x="-2" y="0" width="4" height="46" fill="#7d5f43" />
+          <rect x="-11" y="-20" width="22" height="20" rx="2" fill="#c48b4e" />
+          <path d="M-14 -19 L0 -33 L14 -19 Z" fill="#a85f48" />
+          <circle cx="0" cy="-10" r="4" fill="#4a3a2a" />
+          <rect x="-5" y="-2" width="10" height="2" fill="#7d5f43" />
+        </g>
+      )}
+      {g(
+        6,
+        'hedgehog',
+        <g>
+          {hedgehog('hh', 156, 186, 1.3)}
+          {[[70, 100], [200, 84], [282, 98], [122, 76]].map(([x, y]) => sparkle(`ff${x}${y}`, x, y, 0.8))}
+        </g>
+      )}
+    </>
+  );
+}
+
 export const GardenView: React.FC<Props> = ({ loc, step, fresh, isDark }) => {
   const g: G = (t, key, el) =>
     step >= t ? (
@@ -530,7 +756,7 @@ export const GardenView: React.FC<Props> = ({ loc, step, fresh, isDark }) => {
       </g>
     ) : null;
 
-  const scenes = [yard, pond, greenhouse, terrace];
+  const scenes = [yard, pond, greenhouse, terrace, meadow, forest];
   const scene = scenes[Math.max(0, Math.min(scenes.length - 1, loc))](step, g);
 
   return (
