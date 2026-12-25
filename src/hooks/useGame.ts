@@ -200,7 +200,8 @@ export function useGame(o: Options) {
 
   const spawnPopup = (points: number, comboStep: number) => {
     const id = popupId.current++;
-    const text = comboStep > 0 ? `+${points} ×${comboStep + 1}` : `+${points}`;
+    const times = String.fromCharCode(215);
+    const text = comboStep > 0 ? `+${points} ${times}${comboStep + 1}` : `+${points}`;
     setPopups((prev) => [...prev, { id, text }]);
     window.setTimeout(() => {
       setPopups((prev) => prev.filter((p) => p.id !== id));
@@ -261,19 +262,17 @@ export function useGame(o: Options) {
     setUndo(null);
     setSelected(null);
     sound.select(soundOn);
-    showNotice('↩️ Ход возвращён', 1200);
+    showNotice('\u21a9\ufe0f \u0425\u043e\u0434 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0451\u043d', 1200);
   };
 
   const applyBooster = (item: RewardItem) => {
     if (isBusy || status !== 'playing' || inv[item] <= 0) return;
 
-    if (item === 'moves') {
-      setMovesLeft((m) => m + 3);
-      showNotice('⏳ +3 хода', 1200);
-    } else if (item === 'shuffle') {
+    if (item === 'shuffle') {
       setBoard(shuffleClean(board));
-      showNotice('🔀 Поле перемешано', 1200);
+      showNotice('\ud83d\udd00 \u041f\u043e\u043b\u0435 \u043f\u0435\u0440\u0435\u043c\u0435\u0448\u0430\u043d\u043e', 1200);
     } else {
+      const special: SpecialType = item === 'rainbow' ? 'rainbow' : 'bomb';
       const candidates: Pos[] = [];
       board.forEach((row, r) =>
         row.forEach((t, c) => {
@@ -284,14 +283,19 @@ export function useGame(o: Options) {
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
       const next = board.map((row) => [...row]);
       const t = next[pick.row][pick.col];
-      if (t) next[pick.row][pick.col] = { ...t, special: 'rainbow' };
+      if (t) next[pick.row][pick.col] = { ...t, special };
       setBoard(next);
-      showNotice('🌈 Радужный цветок на поле', 1400);
+      showNotice(
+        special === 'rainbow'
+          ? '\ud83c\udf08 \u0420\u0430\u0434\u0443\u0436\u043d\u044b\u0439 \u0446\u0432\u0435\u0442\u043e\u043a \u043d\u0430 \u043f\u043e\u043b\u0435'
+          : '\ud83d\udca5 \u0412\u0437\u0440\u044b\u0432\u043d\u043e\u0439 \u0446\u0432\u0435\u0442\u043e\u043a \u043d\u0430 \u043f\u043e\u043b\u0435',
+        1400
+      );
     }
 
     setUndo(null);
-    if (item === 'rainbow') sound.spawn(soundOn, 'rainbow');
-    else sound.bonus(soundOn);
+    if (item === 'shuffle') sound.bonus(soundOn);
+    else sound.spawn(soundOn, item === 'rainbow' ? 'rainbow' : 'bomb');
     spendItem(item);
   };
 
@@ -441,7 +445,7 @@ export function useGame(o: Options) {
 
     if (!hasValidMoves(current)) {
       sound.shuffle(soundOn);
-      setNotice('Перемешиваем сад...');
+      setNotice('\u041f\u0435\u0440\u0435\u043c\u0435\u0448\u0438\u0432\u0430\u0435\u043c \u0441\u0430\u0434...');
       await sleep(650);
       setBoard(shuffleClean(current));
       setNotice('');
