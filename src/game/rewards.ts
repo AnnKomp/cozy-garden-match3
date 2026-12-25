@@ -6,8 +6,9 @@ export interface DailyState {
   claimed: number;
 }
 
+// Ключ 'moves' остаётся ради сохранённых запасов: теперь это «Взрыв» (бомба на поле).
 export const ITEM_INFO: Record<RewardItem, { icon: string; label: string; short: string }> = {
-  moves: { icon: '⏳', label: '+3 хода', short: '+3 хода' },
+  moves: { icon: '💥', label: 'Взрывной цветок', short: 'Взрыв' },
   shuffle: { icon: '🔀', label: 'Перемешать поле', short: 'Перемешать' },
   rainbow: { icon: '🌈', label: 'Радужный цветок', short: 'Радуга' },
 };
