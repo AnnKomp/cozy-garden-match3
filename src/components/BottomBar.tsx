@@ -22,6 +22,18 @@ const LABEL_HOME = '\u0414\u043e\u043c\u043e\u0439';
 const LABEL_RESTART = '\u041d\u0430\u0447\u0430\u0442\u044c \u0443\u0440\u043e\u0432\u0435\u043d\u044c \u0437\u0430\u043d\u043e\u0432\u043e';
 const LABEL_SETTINGS = '\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438';
 const LABEL_BADGES = '\u0417\u043d\u0430\u0447\u043a\u0438';
+const RESTART_QUESTION =
+  '\u041d\u0430\u0447\u0430\u0442\u044c \u0443\u0440\u043e\u0432\u0435\u043d\u044c \u0441\u043d\u0430\u0447\u0430\u043b\u0430? \u041f\u0440\u043e\u0433\u0440\u0435\u0441\u0441 \u044d\u0442\u043e\u0433\u043e \u0443\u0440\u043e\u0432\u043d\u044f \u0441\u0431\u0440\u043e\u0441\u0438\u0442\u0441\u044f.';
+
+function restartLevel() {
+  if (!window.confirm(RESTART_QUESTION)) return;
+  try {
+    localStorage.removeItem('mom_save');
+  } catch {
+    /* ignore */
+  }
+  window.location.reload();
+}
 
 export const BottomBar: React.FC<Props> = ({
   theme,
@@ -50,11 +62,9 @@ export const BottomBar: React.FC<Props> = ({
     <button onClick={onHome} style={buttonStyle} aria-label={LABEL_HOME}>
       {ICON_HOME}
     </button>
-    {onRestart && (
-      <button onClick={onRestart} style={buttonStyle} aria-label={LABEL_RESTART}>
-        {ICON_RESTART}
-      </button>
-    )}
+    <button onClick={onRestart ?? restartLevel} style={buttonStyle} aria-label={LABEL_RESTART}>
+      {ICON_RESTART}
+    </button>
     <div style={{ flex: 1, fontSize: '14px', fontWeight: 600, color: theme.accent, lineHeight: 1.2 }}>{notice}</div>
     <button onClick={onSettings} style={buttonStyle} aria-label={LABEL_SETTINGS}>
       {ICON_SETTINGS}
