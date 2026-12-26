@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GardenView } from './GardenView';
+import { GardenViewPlus as GardenView } from './GardenViewPlus';
 import { LOCATIONS, STEPS_PER_LOCATION as S, TOTAL_STEPS, stepFor } from '../game/garden';
 
 interface Props {
@@ -155,7 +155,7 @@ export const GardenScreen: React.FC<Props> = ({ mode, gardenDone, isDark, colors
 
         {gardenComplete && (
           <div style={{ fontSize: '15px', color: colors.muted, marginBottom: '8px', lineHeight: 1.4 }}>
-            Все четыре места расцвели. Играйте в своё удовольствие, новые локации появятся позже.
+            Все места расцвели. Играйте в своё удовольствие, новые локации появятся позже.
           </div>
         )}
 
