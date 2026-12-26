@@ -123,9 +123,11 @@ export function useGame(o: Options) {
   const level = getLevel(levelNum);
 
   const [initial] = useState(() => {
-    const saved = loadSave(levelNum, GRID_SIZE);
+    const startRows = level.rows ?? GRID_SIZE;
+    const startCols = level.cols ?? GRID_SIZE;
+    const saved = loadSave(levelNum, startRows, startCols);
     if (saved) return saved;
-    const fresh = createLevelState(level, GRID_SIZE, GRID_SIZE);
+    const fresh = createLevelState(level, startRows, startCols);
     return {
       level: levelNum,
       board: fresh.board,
@@ -210,7 +212,7 @@ export function useGame(o: Options) {
 
   const loadLevel = (num: number) => {
     const cfg = getLevel(num);
-    const state = createLevelState(cfg, GRID_SIZE, GRID_SIZE);
+    const state = createLevelState(cfg, cfg.rows ?? GRID_SIZE, cfg.cols ?? GRID_SIZE);
     setLevelNum(num);
     localStorage.setItem('mom_level', String(num));
     setBoard(state.board);
@@ -301,6 +303,7 @@ export function useGame(o: Options) {
 
   const trySwap = async (a: Pos, b: Pos) => {
     if (isBusy || status !== 'playing' || !isAdjacent(a, b)) return;
+    if (!board[a.row]?.[a.col] || !board[b.row]?.[b.col]) return;
     setIsBusy(true);
     setSelected(null);
     sound.swap(soundOn);
@@ -475,7 +478,9 @@ export function useGame(o: Options) {
           ? { row: startPos.row, col: startPos.col + (dx > 0 ? 1 : -1) }
           : { row: startPos.row + (dy > 0 ? 1 : -1), col: startPos.col };
 
-      if (target.row >= 0 && target.row < GRID_SIZE && target.col >= 0 && target.col < GRID_SIZE) {
+      const rowsNow = board.length;
+      const colsNow = board[0].length;
+      if (target.row >= 0 && target.row < rowsNow && target.col >= 0 && target.col < colsNow) {
         trySwap(startPos, target);
       }
       return;

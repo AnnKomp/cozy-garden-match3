@@ -28,27 +28,34 @@ export function clearSave() {
   }
 }
 
-export function loadSave(level: number, size: number): SavedGame | null {
+export function loadSave(level: number, rows: number, cols: number): SavedGame | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const p = JSON.parse(raw);
     if (!p || p.level !== level) return null;
-    if (!Array.isArray(p.board) || p.board.length !== size) return null;
-    if (!Array.isArray(p.ice) || p.ice.length !== size) return null;
+    if (!Array.isArray(p.board) || p.board.length !== rows) return null;
+    if (!Array.isArray(p.ice) || p.ice.length !== rows) return null;
 
     const stamp = Date.now().toString(36);
     const board: Board = [];
     const ice: IceGrid = [];
 
-    for (let r = 0; r < size; r++) {
+    for (let r = 0; r < rows; r++) {
       const row = p.board[r];
       const iceRow = p.ice[r];
-      if (!Array.isArray(row) || row.length !== size) return null;
-      if (!Array.isArray(iceRow) || iceRow.length !== size) return null;
+      if (!Array.isArray(row) || row.length !== cols) return null;
+      if (!Array.isArray(iceRow) || iceRow.length !== cols) return null;
 
       const outRow: (Tile | null)[] = [];
-      for (let c = 0; c < size; c++) {
+      const outIce: number[] = [];
+      for (let c = 0; c < cols; c++) {
+        const iv = Math.max(-1, Math.min(2, Number(iceRow[c]) || 0));
+        outIce.push(iv);
+        if (iv < 0) {
+          outRow.push(null);
+          continue;
+        }
         const t = row[c];
         if (!t || !KINDS.includes(t.kind) || !SPECIALS.includes(t.special)) return null;
         outRow.push({
@@ -59,7 +66,7 @@ export function loadSave(level: number, size: number): SavedGame | null {
         });
       }
       board.push(outRow);
-      ice.push(iceRow.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))));
+      ice.push(outIce);
     }
 
     const movesLeft = Number(p.movesLeft);

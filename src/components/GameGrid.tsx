@@ -27,11 +27,12 @@ export const GameGrid: React.FC<Props> = ({
   hint,
   theme,
   isDark,
-  size,
   onPointerDown,
   onPointerUp,
   children,
 }) => {
+  const gridRows = board.length;
+  const gridCols = board[0]?.length ?? 6;
   const sources: Pos[] = [];
   if (clearingKeys.size > 0) {
     board.forEach((row, r) =>
@@ -53,18 +54,16 @@ export const GameGrid: React.FC<Props> = ({
   if (selected) {
     const chosen = board[selected.row]?.[selected.col];
     if (chosen && !chosen.isDropItem) {
-      const rows = board.length;
-      const cols = board[0].length;
       const addPreview = (r: number, c: number) => {
-        if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+        if (r < 0 || r >= gridRows || c < 0 || c >= gridCols) return;
         if (r === selected.row && c === selected.col) return;
-        if (board[r][c]?.isDropItem) return;
+        if (!board[r][c] || board[r][c]?.isDropItem) return;
         previewKeys.add(`${r},${c}`);
       };
       if (chosen.special === 'row') {
-        for (let c = 0; c < cols; c++) addPreview(selected.row, c);
+        for (let c = 0; c < gridCols; c++) addPreview(selected.row, c);
       } else if (chosen.special === 'col') {
-        for (let r = 0; r < rows; r++) addPreview(r, selected.col);
+        for (let r = 0; r < gridRows; r++) addPreview(r, selected.col);
       } else if (chosen.special === 'bomb') {
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) addPreview(selected.row + dr, selected.col + dc);
@@ -73,19 +72,22 @@ export const GameGrid: React.FC<Props> = ({
     }
   }
 
+  const widthFactor = Math.min(1, gridCols / gridRows);
+
   return (
     <div
       style={{
         position: 'relative',
         width: '100%',
-        maxWidth: '460px',
-        aspectRatio: '1 / 1',
+        maxWidth: `${Math.round(460 * widthFactor)}px`,
+        aspectRatio: `${gridCols} / ${gridRows}`,
         backgroundColor: theme.panel,
         borderRadius: '24px',
         padding: '12px',
         display: 'grid',
-        gridTemplateColumns: `repeat(${size}, 1fr)`,
-        gap: '9px',
+        gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
+        gridTemplateRows: `repeat(${gridRows}, 1fr)`,
+        gap: gridCols >= 7 || gridRows >= 7 ? '6px' : '9px',
         touchAction: 'none',
         overscrollBehavior: 'none',
         boxShadow: isDark
@@ -96,13 +98,17 @@ export const GameGrid: React.FC<Props> = ({
     >
       {board.map((row, r) =>
         row.map((tile, c) => {
+          const iceLevel = ice[r]?.[c] || 0;
+          if (iceLevel < 0) {
+            return <div key={`hole-${r}-${c}`} aria-hidden="true" style={{ visibility: 'hidden' }} />;
+          }
+
           const isSelected = selected?.row === r && selected?.col === c;
           const isClearing = clearingKeys.has(`${r},${c}`);
           const isHint = !!hint && hint.some((h) => h.row === r && h.col === c) && !isClearing && !isSelected;
           const isBonus = !!tile && tile.special !== 'none';
           const isBursting = isClearing && isBonus;
           const isPreview = previewKeys.has(`${r},${c}`) && !isClearing;
-          const iceLevel = ice[r]?.[c] || 0;
 
           let className: string | undefined;
           let animation = 'tileDropIn 0.24s ease-out';

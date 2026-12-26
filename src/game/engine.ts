@@ -38,9 +38,11 @@ export function createLevelState(level: LevelConfig, rows = 6, cols = 6): {
   const ice: IceGrid = level.iceLayout
     ? level.iceLayout.map((r) => [...r])
     : Array.from({ length: rows }, () => Array(cols).fill(0));
+  const isHole = (r: number, c: number) => (ice[r]?.[c] ?? 0) < 0;
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      if (isHole(r, c)) continue;
       let tile = makeTile();
       while (
         (c >= 2 && board[r][c - 1]?.kind === tile.kind && board[r][c - 2]?.kind === tile.kind) ||
@@ -52,12 +54,13 @@ export function createLevelState(level: LevelConfig, rows = 6, cols = 6): {
     }
   }
 
-  // Расставляем корзинки (drop items) в верхних рядах
   const dropCount = level.dropCount ?? 0;
-  const candidateCols = [1, 4, 2, 3, 0, 5];
+  const candidateCols = [1, 4, 2, 3, 0, 5, 6, 7].filter((c) => c < cols);
   for (let i = 0; i < dropCount; i++) {
     const col = candidateCols[i % candidateCols.length];
-    const row = i < 4 ? 0 : 1;
+    let first = 0;
+    while (first < rows - 1 && isHole(first, col)) first++;
+    const row = Math.min(rows - 1, first + (i < 4 ? 0 : 1));
     board[row][col] = makeTile('flower', 'none', true);
   }
 
@@ -135,7 +138,7 @@ export function getDirectCombo(
   const cols = board[0].length;
   const cells = new Set<string>();
   const add = (r: number, c: number) => {
-    if (r >= 0 && r < rows && c >= 0 && c < cols && !board[r][c]?.isDropItem) {
+    if (r >= 0 && r < rows && c >= 0 && c < cols && board[r][c] && !board[r][c]?.isDropItem) {
       cells.add(`${r},${c}`);
     }
   };
@@ -217,7 +220,7 @@ function expandSpecials(board: Board, initial: Set<string>): Set<string> {
     }
 
     for (const p of extras) {
-      if (board[p.row][p.col]?.isDropItem) continue;
+      if (!board[p.row][p.col] || board[p.row][p.col]?.isDropItem) continue;
       const k = `${p.row},${p.col}`;
       if (!toClear.has(k)) {
         toClear.add(k);
@@ -237,10 +240,11 @@ export function getClearingCells(board: Board, groups: MatchGroup[]): Set<string
   return expandSpecials(board, initial);
 }
 
-function applyGravityAndRefill(board: Board): { board: Board; dropped: number } {
+function applyGravityAndRefill(board: Board, ice: IceGrid): { board: Board; dropped: number } {
   const rows = board.length;
   const cols = board[0].length;
   const copy = board.map((r) => [...r]);
+  const playable = (r: number, c: number) => (ice[r]?.[c] ?? 0) >= 0;
   let dropped = 0;
 
   let changed = true;
@@ -249,6 +253,7 @@ function applyGravityAndRefill(board: Board): { board: Board; dropped: number } 
     for (let c = 0; c < cols; c++) {
       let writeRow = rows - 1;
       for (let r = rows - 1; r >= 0; r--) {
+        if (!playable(r, c)) continue;
         if (copy[r][c] !== null) {
           copy[writeRow][c] = copy[r][c];
           if (writeRow !== r) copy[r][c] = null;
@@ -256,11 +261,10 @@ function applyGravityAndRefill(board: Board): { board: Board; dropped: number } 
         }
       }
       for (let r = writeRow; r >= 0; r--) {
-        copy[r][c] = makeTile();
+        if (playable(r, c)) copy[r][c] = makeTile();
       }
     }
 
-    // Проверяем нижний ряд на наличие спущенных корзинок
     for (let c = 0; c < cols; c++) {
       if (copy[rows - 1][c]?.isDropItem) {
         copy[rows - 1][c] = null;
@@ -290,6 +294,7 @@ export function clearCellsAndRefill(
   const nextIce = ice.map((r) => [...r]);
   const collected: Partial<Record<TileKind, number>> = {};
   let iceCleared = 0;
+  let cleared = 0;
 
   for (const k of toClear) {
     const [r, c] = k.split(',').map(Number);
@@ -297,6 +302,7 @@ export function clearCellsAndRefill(
     if (tile && !tile.isDropItem) {
       collected[tile.kind] = (collected[tile.kind] || 0) + 1;
       copy[r][c] = null;
+      cleared += 1;
     }
     if (nextIce[r][c] > 0) {
       nextIce[r][c] -= 1;
@@ -308,12 +314,12 @@ export function clearCellsAndRefill(
     copy[s.pos.row][s.pos.col] = makeTile(s.kind, s.special);
   }
 
-  const grav = applyGravityAndRefill(copy);
+  const grav = applyGravityAndRefill(copy, nextIce);
   return {
     nextBoard: grav.board,
     nextIce,
     delta: {
-      clearedCount: toClear.size,
+      clearedCount: cleared,
       collected,
       iceCleared,
       dropped: grav.dropped,
@@ -416,14 +422,15 @@ export function hasValidMoves(board: Board): boolean {
   const cols = board[0].length;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (c + 1 < cols) {
+      if (!board[r][c]) continue;
+      if (c + 1 < cols && board[r][c + 1]) {
         const p1 = { row: r, col: c };
         const p2 = { row: r, col: c + 1 };
         if (getDirectCombo(board, p1, p2) || findMatches(swapTiles(board, p1, p2)).length > 0) {
           return true;
         }
       }
-      if (r + 1 < rows) {
+      if (r + 1 < rows && board[r + 1][c]) {
         const p1 = { row: r, col: c };
         const p2 = { row: r + 1, col: c };
         if (getDirectCombo(board, p1, p2) || findMatches(swapTiles(board, p1, p2)).length > 0) {

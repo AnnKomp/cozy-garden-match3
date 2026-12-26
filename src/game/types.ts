@@ -34,6 +34,8 @@ export interface LevelConfig {
   goals: LevelGoal[];
   iceLayout?: number[][];
   dropCount?: number;
+  rows?: number;
+  cols?: number;
 }
 
 export interface GoalProgress {
