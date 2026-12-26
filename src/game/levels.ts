@@ -122,59 +122,77 @@ const HANDCRAFTED_LEVELS: LevelConfig[] = [
   },
 ];
 
+const PATTERNS: string[][] = [
+  ['000000', '011110', '010010', '010010', '011110', '000000'],
+  ['000000', '001100', '011110', '011110', '001100', '000000'],
+  ['111111', '000000', '111111', '000000', '111111', '000000'],
+  ['110011', '110011', '000000', '000000', '110011', '110011'],
+  ['101010', '010101', '101010', '010101', '101010', '010101'],
+  ['010010', '010010', '010010', '010010', '010010', '010010'],
+  ['001100', '011110', '111111', '011110', '001100', '000000'],
+  ['000000', '000000', '002200', '002200', '000000', '000000'],
+  ['100000', '110000', '011000', '001100', '000110', '000011'],
+  ['000000', '111111', '000000', '000000', '111111', '000000'],
+];
+
+const iceFrom = (p: string[]): number[][] => p.map((r) => r.split('').map(Number));
+
+const layersOf = (layout: number[][]): number =>
+  layout.reduce((sum, r) => sum + r.reduce((a, b) => a + b, 0), 0);
+
 export function getLevel(levelNumber: number): LevelConfig {
   if (levelNumber <= HANDCRAFTED_LEVELS.length) {
     return HANDCRAFTED_LEVELS[levelNumber - 1];
   }
 
-  // Бесконечная генерация уютных уровней после 10-го
   const idx = levelNumber - 1;
   const kindA = KINDS[idx % KINDS.length];
   const kindB = KINDS[(idx + 2) % KINDS.length];
-  const mode = idx % 3;
+  const kindC = KINDS[(idx + 4) % KINDS.length];
+  const mode = idx % 5;
+  const iceLayout = iceFrom(PATTERNS[(idx * 3 + Math.floor(idx / 5)) % PATTERNS.length]);
+  const layers = layersOf(iceLayout);
+  const iceTarget = Math.max(6, Math.round(layers * 0.85));
+  const iceMoves = 22 + Math.round(layers * 0.6);
+  const dropCount = 2 + (idx % 3);
 
   if (mode === 0) {
-    const iceLayout = [
-      [0, 0, 0, 0, 0, 0],
-      [0, 1, 1, 1, 1, 0],
-      [0, 1, 2, 2, 1, 0],
-      [0, 1, 1, 1, 1, 0],
-      [0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0, 0],
+    const goals: LevelGoal[] = [
+      { type: 'ice', target: iceTarget },
+      { type: 'collect', kind: kindA, target: 12 + (idx % 4) * 2 },
     ];
-    return {
-      id: levelNumber,
-      title: `Зимний сад #${levelNumber}`,
-      moves: 26,
-      goals: [
-        { type: 'ice', target: 12 },
-        { type: 'collect', kind: kindA, target: 15 },
-      ],
-      iceLayout,
-    };
+    return { id: levelNumber, title: `Зимний сад #${levelNumber}`, moves: iceMoves + 2, goals, iceLayout };
   }
 
   if (mode === 1) {
-    return {
-      id: levelNumber,
-      title: `Урожай #${levelNumber}`,
-      moves: 26,
-      goals: [
-        { type: 'drop', target: 3 },
-        { type: 'collect', kind: kindA, target: 14 },
-      ],
-      dropCount: 3,
-    };
+    const goals: LevelGoal[] = [
+      { type: 'drop', target: dropCount },
+      { type: 'collect', kind: kindA, target: 14 },
+    ];
+    return { id: levelNumber, title: `Урожай #${levelNumber}`, moves: 26 + dropCount, goals, dropCount };
+  }
+
+  if (mode === 2) {
+    const t = 14 + (idx % 3) * 2;
+    const goals: LevelGoal[] = [
+      { type: 'collect', kind: kindA, target: t },
+      { type: 'collect', kind: kindB, target: t },
+    ];
+    return { id: levelNumber, title: `Букет #${levelNumber}`, moves: 25, goals };
+  }
+
+  if (mode === 3) {
+    const goals: LevelGoal[] = [
+      { type: 'ice', target: iceTarget },
+      { type: 'drop', target: 2 },
+    ];
+    return { id: levelNumber, title: `Оранжерея #${levelNumber}`, moves: iceMoves + 6, goals, iceLayout, dropCount: 2 };
   }
 
   const goals: LevelGoal[] = [
-    { type: 'collect', kind: kindA, target: 16 },
-    { type: 'collect', kind: kindB, target: 16 },
+    { type: 'collect', kind: kindA, target: 10 },
+    { type: 'collect', kind: kindB, target: 10 },
+    { type: 'collect', kind: kindC, target: 10 },
   ];
-  return {
-    id: levelNumber,
-    title: `Букет #${levelNumber}`,
-    moves: 25,
-    goals,
-  };
+  return { id: levelNumber, title: `Три цвета #${levelNumber}`, moves: 27, goals };
 }
