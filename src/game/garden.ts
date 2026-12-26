@@ -1,3 +1,5 @@
+import { EXTRA_LOCATIONS } from './gardenDefs';
+
 export interface LocationInfo {
   name: string;
   icon: string;
@@ -7,7 +9,7 @@ export interface LocationInfo {
 
 export const STEPS_PER_LOCATION = 6;
 
-export const LOCATIONS: LocationInfo[] = [
+const BASE_LOCATIONS: LocationInfo[] = [
   {
     name: 'Старый двор',
     icon: '🏡',
@@ -87,6 +89,8 @@ export const LOCATIONS: LocationInfo[] = [
     ],
   },
 ];
+
+export const LOCATIONS: LocationInfo[] = [...BASE_LOCATIONS, ...EXTRA_LOCATIONS];
 
 export const TOTAL_STEPS = LOCATIONS.length * STEPS_PER_LOCATION;
 
