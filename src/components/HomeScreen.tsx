@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { LOCATIONS, STEPS_PER_LOCATION as S, TOTAL_STEPS, stepFor } from '../game/garden';
-import { GardenView } from './GardenView';
+import { GardenViewPlus as GardenView } from './GardenViewPlus';
 import { Theme } from './theme';
 
 interface Props {
@@ -104,7 +104,7 @@ export const HomeScreen: React.FC<Props> = ({
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', margin: '6px 0 10px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', margin: '6px 0 10px' }}>
         {LOCATIONS.map((l, i) => {
           const active = i === viewLoc;
           return (
@@ -113,12 +113,12 @@ export const HomeScreen: React.FC<Props> = ({
               onClick={() => setViewLoc(i)}
               aria-label={l.name}
               style={{
-                padding: '8px 14px',
+                padding: '6px 10px',
                 borderRadius: '14px',
                 border: active ? `2px solid ${theme.accent}` : '2px solid transparent',
                 backgroundColor: theme.panel,
                 color: theme.text,
-                fontSize: '22px',
+                fontSize: '20px',
                 cursor: 'pointer',
                 opacity: stepFor(done, i) === 0 && !active ? 0.55 : 1,
               }}
@@ -162,19 +162,19 @@ export const HomeScreen: React.FC<Props> = ({
       </button>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '14px' }}>
-        <button onClick={onMusic} style={{ ...tile, opacity: musicOn ? 1 : 0.55 }} aria-label="Переключить музыку">
+        <button onClick={onMusic} style={{ ...tile, opacity: musicOn ? 1 : 0.55 }} aria-label={'Переключить музыку'}>
           <span style={tileIcon}>{musicOn ? '🎵' : '🎼'}</span>
           <span>Музыка: {musicOn ? 'вкл' : 'выкл'}</span>
         </button>
-        <button onClick={onSound} style={{ ...tile, opacity: soundOn ? 1 : 0.55 }} aria-label="Переключить звуки">
+        <button onClick={onSound} style={{ ...tile, opacity: soundOn ? 1 : 0.55 }} aria-label={'Переключить звуки'}>
           <span style={tileIcon}>{soundOn ? '🔊' : '🔇'}</span>
           <span>Звуки: {soundOn ? 'вкл' : 'выкл'}</span>
         </button>
-        <button onClick={onTheme} style={tile} aria-label="Сменить тему">
+        <button onClick={onTheme} style={tile} aria-label={'Сменить тему'}>
           <span style={tileIcon}>{isDark ? '☀️' : '🌙'}</span>
           <span>{isDark ? 'Светлая тема' : 'Тёмная тема'}</span>
         </button>
-        <button onClick={onDaily} style={tile} aria-label="Подарок дня">
+        <button onClick={onDaily} style={tile} aria-label={'Подарок дня'}>
           <span style={tileIcon}>🎁</span>
           <span>Подарок дня</span>
           {claimable && (
@@ -191,13 +191,13 @@ export const HomeScreen: React.FC<Props> = ({
             />
           )}
         </button>
-        <button onClick={onAchievements} style={tile} aria-label="Значки">
+        <button onClick={onAchievements} style={tile} aria-label={'Значки'}>
           <span style={tileIcon}>🏅</span>
           <span>
             Значки {unlockedCount}/{ACHIEVEMENTS.length}
           </span>
         </button>
-        <button onClick={onSettings} style={tile} aria-label="Настройки">
+        <button onClick={onSettings} style={tile} aria-label={'Настройки'}>
           <span style={tileIcon}>⚙️</span>
           <span>Настройки</span>
         </button>
