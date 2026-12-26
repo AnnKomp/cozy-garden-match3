@@ -149,7 +149,7 @@ const SHAPES: Shape[] = [
   { rows: 6, cols: 6, heights: [6, 4, 6, 6, 4, 6] },
   { rows: 5, cols: 5 },
   { rows: 7, cols: 7 },
-  { rows: 6, cols: 8, heights: [4, 5, 6, 6, 6, 6, 5, 4] },
+  { rows: 6, cols: 7, heights: [4, 5, 6, 6, 6, 5, 4] },
   { rows: 6, cols: 6, heights: [3, 4, 5, 6, 6, 6] },
   { rows: 5, cols: 6 },
   { rows: 6, cols: 5 },
